@@ -8,8 +8,8 @@ import numpy as np
 
 from .motion_cost import clusters, movers, front_cost
 
-RADIUS = .37  # projected tracker body including its corners and tilt
-BUFFER = .19
+RADIUS = .38  # projected tracker body including corners, tilt and a safety margin
+BUFFER = .20
 MAX_AGE = .32
 ANGLES = np.arange(16) * np.pi/8
 UNIT = np.stack((np.cos(ANGLES), np.sin(ANGLES)), axis=1)
@@ -71,7 +71,7 @@ class LocalAvoidance:
             group = np.linalg.norm(self.hits-center, axis=1) < .36
             self.flow[group] = motion
 
-    def select(self, now, position, velocity, body_xy, yaw, gate=False):
+    def select(self, now, position, velocity, body_xy, yaw, gate=False, cruise=None, exclude=None):
         self.front_changed = False
         if self.hits is None or not -.10 <= now-self.stamp <= MAX_AGE:
             self.last = None
@@ -86,10 +86,41 @@ class LocalAvoidance:
             return float(body_xy[0]), float(body_xy[1]), 'CLEAR'
         vel = np.clip(velocity[:2], -2.5, 2.5)
         nearest = np.linalg.norm(pts, axis=1).min()
+        # The tracked target is excluded so normal following is not boosted.
+        relevant = [c for c, _ in self.moving
+                    if exclude is None or np.linalg.norm(c[:2] - exclude[:2]) > .6]
+        moving_near = any(np.linalg.norm(c[:2] - position[:2]) < 2.4 for c in relevant)
+        # A close moving obstacle can make the learned tracker brake nearly to a
+        # stop while waiting for it to clear.  When that happens, restore the
+        # cruise speed along the same direction so the lidar guard can choose a
+        # fast safe detour instead of inheriting the crawl.
+        if cruise is not None and not gate and moving_near and cruise > speed + .25:
+            if speed > .05:
+                wish = wish / speed * cruise
+            elif exclude is not None:
+                delta = exclude[:2] - position[:2]
+                distance = np.linalg.norm(delta)
+                if distance > .05:
+                    wish = delta / distance * cruise
+            speed = float(np.linalg.norm(wish))
         # Candidate set includes hover, full braking, sidesteps and retreats.
         candidates = [wish, .65*wish, .35*wish, np.zeros(2)]
         if not gate and speed > .08:
+            # Fast detours around the requested heading keep most of the forward
+            # speed.  The old fixed 0.88 m/s sweep made the drone brake and creep
+            # around a crossing pedestrian; these let it pass behind at speed.
+            wish_unit = wish / max(speed, .01)
+            left = np.array([-wish_unit[1], wish_unit[0]])
+            detour_speed = min(speed, 2.5)
+            for angle in (0.30, 0.55, 0.80, 1.05, -0.30, -0.55, -0.80, -1.05):
+                ca, sa = np.cos(angle), np.sin(angle)
+                candidates.append(detour_speed * (wish_unit * ca + left * sa))
             candidates.extend(UNIT * min(.88, speed))
+        if not gate and moving_near:
+            # Fast escapes remain available even when the tracker's wish has
+            # collapsed (e.g. while reacquiring), so a nearby pedestrian cannot
+            # overtake a drone that is only allowed to crawl away.
+            candidates.extend(UNIT * min(2.5, max(speed, 1.4)))
         if not gate or nearest < .63:
             candidates.extend(UNIT * .42)
         if gate:
@@ -106,17 +137,17 @@ class LocalAvoidance:
         gaps = np.sqrt((dx*dx+dy*dy).min(axis=2)) - RADIUS
         # Do not demand instant clearance when a pedestrian is already close.
         # Reward increasing separation over the next second instead.
-        required = np.minimum(BUFFER, max(.0, nearest-RADIUS-.02)+.19*TIMES)
+        required = np.minimum(BUFFER, max(.0, nearest-RADIUS-.02)+.24*TIMES)
         violation = np.maximum(0., required-gaps)
         cost = 45*violation.max(axis=1) + 16*violation.sum(axis=1)
-        cost += 2.8*np.maximum(0., .33-gaps).sum(axis=1)
+        cost += 2.8*np.maximum(0., .28-gaps).sum(axis=1)
         cost += 1.3*np.linalg.norm(choices-wish, axis=1)
         if self.last is not None:
             cost += .28*np.linalg.norm(choices-self.last, axis=1)
         if speed > .08:
             cost += .45*np.maximum(0., -(choices @ wish)/speed)
         # Never issue a collision course when a non-intersecting path exists.
-        safe = gaps.min(axis=1) >= .04
+        safe = gaps.min(axis=1) >= .08
         if safe.any():
             cost[~safe] = np.inf
         initial = int(np.argmin(cost))

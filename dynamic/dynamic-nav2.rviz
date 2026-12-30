@@ -56,6 +56,15 @@ Visualization Manager:
         Value: /plan
       Color: 45; 210; 255
       Line Style: Lines
+    - Class: rviz_default_plugins/Path
+      Name: EGO B-spline (enable with PLANNER=ego)
+      Enabled: false
+      Topic:
+        Value: /ego/planning/bspline
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+      Color: 255; 70; 180
+      Line Style: Lines
     - Class: rviz_default_plugins/Marker
       Name: Predicted crossing cost
       Enabled: true

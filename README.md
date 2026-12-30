@@ -1,6 +1,6 @@
 # Drone Dynamic Avoidance ROS 2 · V2
 
-Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本航线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、激光雷达局部避障、上下方深度和门框约束飞行。场景包含三个移动箱、两名行人和五个门框。Nav2 只负责走廊绕行/恢复，当前入口不运行 FAST-LIVO2。仅用于仿真。
+Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本航线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、MID-360 风格激光雷达的局部避障、上下方深度和门框约束飞行。场景包含三个移动箱、两名行人和五个门框。仿真同时运行 FAST-LIVO2 与可选的 EGO-Planner 三维局部规划；当前飞控仍使用 `/wheel_odom`，FAST-LIVO2 尚未接管定位。仅用于仿真。
 
 ## 演示
 
@@ -34,17 +34,27 @@ V2 的改动：
 | 评估 | 日志零散，无接触统计 | 接触传感器接入 Gazebo，新增 `tools/monitor_follow.py` 同步记录两架无人机、障碍物位姿、速度、姿态、净空、避障状态和真实接触；真值只用于评估 |
 | 测试/文档 | 无 | 新增 12 个纯逻辑回归测试；`docs/v2` 下放演示视频、截图和可交互的三视图原理页 |
 
+## 雷达、FAST-LIVO2 与 EGO-Planner
+
+- **MID-360 风格雷达**：`office_tracker_drone` 使用 40 线、水平 360°、垂直 -7°~52°、10 Hz 的 `gpu_lidar`，量程 0.1–40 m；`cloud_adapter` 输出 `/points_fastlio`。FAST-LIVO2 的 `fastlivo2_sim.yaml` 使用对应的 `lidar_type: 2` 和 `scan_line: 40`。
+- **FAST-LIVO2**：订阅 `/points_fastlio`、`/camera/image`、`/imu`（以及配置中的里程计），发布 `/aft_mapped_to_init`、`/path`、`/planning_cloud` 和 `/cloud_registered`。`/planning_cloud` 是供规划使用的几何点云；`/cloud_registered` 是 VIO 帧中投影到当前相机图像得到颜色的 RGB 点云。
+- **PCL 点云只有高度色是正常的**：主 RViz（`dynamic/dynamic-nav2.rviz`）里的 `/points_fastlio` 使用 `AxisColor: Z`，表示高度，不是相机颜色。启动脚本会额外打开 `tools/fastlivo2-fusion.rviz`，其中「彩色融合点云」显示 `/cloud_registered`，并显示 `/planning_cloud` 和前视相机。看图时注意窗口标题/显示项，不要用 Nav2 窗口判断是否用了相机。
+- **EGO-Planner**：`src/ego_planner/` 来自 ZJU `ego-planner-swarm` 的 ROS 2 版本（保留 GPLv3 许可），通过 `PLANNER=ego ./run_dynamic.sh` 启用。`ego_bridge` 把 MID-360 点云转到 `odom`，把目标跟随点转成 `/move_base_simple/goal`，再把 `/position_cmd` 转成机体系速度。
+- **默认模式**：`PLANNER` 默认为 `uast`。`PLANNER=ego` 默认只运行 EGO 规划与可视化，飞行仍由 UAST 控制；只有显式设置 `EGO_CONTROL=1` 才会把近距离速度控制权交给 EGO。实测 EGO 接管时目标距离更长，并出现过对行人和桌子的接触，因此该接管开关仍是实验性的，不是推荐的默认配置。EGO 进程已从关键进程列表分离，节点或 `traj_server` 退出不会中止 UAST 主仿真。
+
 ## 各环节原理
 
 1. **目标检测与测距**（`tools/office_target_range.py`）：同步 RGB 与深度图。YOLO 权重存在时输出检测框；缺失时使用紧红色阈值（避开橙色箱子和交通锥），再做深度一致性、机身物理尺寸和相邻两帧位置确认，减少误检。随后把红色机身像素投影为 `base_link` 下的目标相对位置 `/office_demo/target_relative`，同时生成 40×24 的 UAST 目标掩膜和图像方位/置信度提示。
 2. **目标状态估计与跟随目标**（`src/sim_robot/sim_robot/target_follower.py`）：把视觉测量转到 `odom`，用 `TargetPrediction` 估计短期速度/加速度并外推；在目标前方保持约 1.40 m 的跟随点，向 Nav2 发布 `follow_goal`，向 UAST 发布跟踪点。目标丢失时不再原地停下扫描，而是飞向预测/最后位置；启用 `bounded_recovery` 后，超过限定搜索窗口会停止追逐陈旧位置，只在有限角度内观察。
 3. **UAST 策略**（`src/sim_robot/sim_robot/uast_policy.py` + `flight_velocity.py`）：使用 `tools/office-uast.onnx`。输入为 160×96 深度、40×24 掩膜和归一化后的速度/加速度/相对目标状态，网络输出 15 组末端位置、速度和加速度并打分；节点把候选轨迹经五次多项式展开成速度候选，再用前视深度净空、门框和目标状态筛选，选出最终速度。
-4. **局部移动障碍避让**（`proximity.py`、`motion_cost.py`）：雷达点云投影成 180 个 2° 扇区并保留最近点，按角度聚类为 0.14–0.88 m 宽的紧凑表面；用 0.05–0.56 s 的历史匹配点簇中心估计移动速度。对前方 1.6 m 内、预测会被物体扫过的区域加非对称代价，再从 16 个方向候选里选速度；状态机输出 `SLOW / SIDESTEP / YIELD_SLOW / YIELD_SIDESTEP / YIELD_RETREAT / BRAKE / RETREAT` 等提示。
+4. **局部移动障碍避让**（`proximity.py`、`motion_cost.py`）：雷达点云投影成 180 个 2° 扇区并保留最近点，按角度聚类为 0.14–0.88 m 宽的紧凑表面；用 0.05–0.56 s 的历史匹配点簇中心估计移动速度。对前方 1.6 m 内、预测会被物体扫过的区域加非对称代价，并从 16 个方向、快速绕行和逃逸候选中选速度；移动障碍进入 2.4 m 范围时，如果 UAST 已明显减速，护栏会按目标距离恢复巡航速度。安全半径由 0.40 m 收到 0.38 m、额外 buffer 由 0.28 m 收到 0.20 m，硬碰撞筛选保留。状态机输出 `SLOW / SIDESTEP / YIELD_SLOW / YIELD_SIDESTEP / YIELD_RETREAT / BRAKE / RETREAT` 等提示。
 5. **垂直避障与目标可见性**（`vertical_avoidance.py`、新增的上方深度相机）：前方深度中先找到满足高度的低障碍顶面，再选一个临时越障高度；同时计算目标在当前水平距离下在画面中的上边界，限制机体高度避免目标出画。下降阶段用最近前方深度命中建立地板记忆，填补前后相机盲区。上下方深度、门框和高度上限共同约束垂直速度。
-6. **姿态、速度与门框**（`attitude.py`、`gate_approach.py`）：根据滚转/俯仰角、偏航角速度和目标出画程度限速；门框先用连续两帧一致的门框观测确认，再在门框切向/法向坐标里控制前进、横移、升降和转向，并按预测位移预留门柱余量，门角被夹时先倒出再对准。
+6. **姿态、速度与门框**（`attitude.py`、`gate_approach.py`）：根据滚转/俯仰角、偏航角速度和目标出画程度限速；门框先用连续两帧一致的门框观测确认，再在门框切向/法向坐标里控制前进、横移、升降和转向，并按预测位移预留门柱余量，门角被夹时先倒出再对准。过门高度优先保持当前高度（只要已在安全门洞内），只有确实需要下降时才检查下视/地板记忆；下视净空阈值由 0.36 m 收到 0.26 m，避免在门口低箱前悬停到观测过期。
 7. **红色目标机**（`tools/move_office_target.cc`、`tools/office-target-drone.sdf`）：目标机是带惯量、四个旋翼和 `MulticopterVelocityControl` 的物理体；驱动器读取实际位姿，按脚本航线的位置/速度做速度和 PD 闭环，发布 `/office_moving_target/cmd_vel`。碰撞通过 Gazebo 物理引擎生效；机身和脚架装有接触传感器。
 8. **Nav2 的角色**（`run_dynamic.sh`、`dynamic/dynamic_follow_bt.xml`）：只用 Nav2 的规划/恢复行为提供目标点更新和走廊绕行参考；`controller_server` 的 `cmd_vel` 重映射到 `/office_demo/nav_cmd_vel`，由 `target_follower` 转发到最终飞行控制。真正的跟飞速度由 UAST 与安全控制层决定。
 9. **评估**（`tools/monitor_follow.py`）：订阅同一物理快照的 `dynamic_pose/info`、两架无人机的接触传感器、`ground_truth`、目标真值和视觉测量；写入 `flight.csv`、`contacts.jsonl`、`summary.json`。净空是包围球保守估计，负值不等于真实接触；接触以物理接触传感器为准。真值只用于评估，不进入控制。
+10. **FAST-LIVO2 与彩色点云**：FAST-LIVO2 在 LIVO 模式下用 VIO 帧的当前图像给点云投影上色；LIO 帧没有 RGB 信息。`publish_frame_world` 只在 VIO 帧生成非空彩色云时发布，避免 LIO 帧的空点云以 10 Hz 清空 RViz 中的颜色。
+11. **EGO-Planner 可选模式**（`PLANNER=ego`）：EGO 订阅 MID-360 点云、里程计和目标点，持续生成三维 B 样条轨迹；默认只供观察，UAST 继续控制飞行。设置 `EGO_CONTROL=1` 后，近距离且 EGO 有可用轨迹时由 EGO 接管三维局部速度，UAST 保留远距追赶和丢失目标后的搜索/重捕获。门框、深度净空和动态避障保护层继续生效。该接管模式尚未通过安全验收。
 
 ## 验证结果
 
@@ -60,6 +70,12 @@ V2 `release` 跑次（57.2 s，1021 个同步样本，1179 条视觉测量）：
 
 原始摘要：`docs/v2/validation-release.json`。
 
+### 2026-12-30 速度优化跑次
+
+- 50 s 跑次中前 15 s 平均速度 0.84 m/s（优化前同阶段约 0.4–0.5 m/s）；第一个门在 5.56 s 内通过，此前会卡到门框观测过期（约 9 s）。
+- 实际接触：仅追踪机脚架起飞时接地 1 次，没有动态障碍接触。
+- 为速度降低了保守余量，这一轮追踪机对 `dyn_ped_west` 的保守包络最小 0.088 m（无真实接触）；后续还需要多次、多相位、多速度的安全验收。
+
 ## 快速启动
 
 在配置 ROS 2 Humble 软件源的系统中安装依赖。
@@ -69,6 +85,8 @@ sudo apt install build-essential pkg-config python3-colcon-common-extensions pyt
   ros-humble-ros-base ros-humble-ros-gz ros-humble-ros-gz-interfaces ros-humble-rviz2 \
   ros-humble-tf2-geometry-msgs ros-humble-sensor-msgs-py ros-humble-navigation2 \
   ros-humble-nav2-bringup ros-humble-nav2-regulated-pure-pursuit-controller \
+  ros-humble-pcl-ros ros-humble-pcl-conversions ros-humble-cv-bridge ros-humble-image-transport \
+  libpcl-dev libeigen3-dev libopencv-dev \
   libignition-transport11-dev libignition-msgs8-dev libignition-math6-dev
 ```
 
@@ -97,6 +115,7 @@ grep 'office-uast.onnx' MODELS.sha256 | sha256sum -c -
 - `DYNAMIC_MODE=block ./run_dynamic.sh` 让障碍物停在航线附近。
 - `DYNAMIC_SPEED_SCALE=1.0 ./run_dynamic.sh` 调整障碍物往返速度，默认 0.85。
 - `UAST_MAX_SPEED=2.50 MAX_FLIGHT_HEIGHT=2.20 ./run_dynamic.sh` 指定跟飞水平速度与高度的参考上限，单位分别为米每秒和米。UAST 速度参数范围为 0.8 到 2.6，高度为 0.85 到 2.4。实际飞行受惯性、门框和传感器影响。
+- `PLANNER=ego ./run_dynamic.sh` 启动 EGO-Planner 三维规划（默认只观察，飞控仍为 UAST）；`PLANNER=ego EGO_CONTROL=1 ./run_dynamic.sh` 启用实验性的近距离 EGO 速度接管。`FASTLIVO_RVIZ=0` 可以只保留 Nav2 窗口、不打开 FAST-LIVO2 彩色融合窗口。
 - `source install/local_setup.bash && python3 -B -m unittest discover -s src/sim_robot/test` 在加载 ROS 2 环境后运行回归测试。
 
 ### 查看日志
@@ -111,10 +130,11 @@ grep 'office-uast.onnx' MODELS.sha256 | sha256sum -c -
 ## 需要改进的地方
 
 - **红色目标机仍按脚本飞行**，不会主动避开移动箱和行人；物理碰撞会把它推偏或撞落，长时间跑动时可能中断跟随。需要给目标机也加入避障，或提供安全的目标航线。
-- **动态避障是局部水平和垂直决策**，不是通用三维轨迹规划。长跑和过门测试中追踪机仍出现过保守净空为负或一次真实接触；需要增加多次、多相位、多速度的统计验收和更明确的安全阈值。
+- **默认动态避障是局部水平和垂直决策**，EGO 混合模式仍在校验中。长跑和过门测试中追踪机出现过保守净空为负或真实接触；需要增加多次、多相位、多速度的统计验收和更明确的安全阈值。
 - **检测回退不是学习模型**：缺少红色专用 YOLO 权重时，红色物体、遮挡和远处小目标可能导致漏检/误检；需要恢复或训练检测权重，并评估不同光照、视角和遮挡。
 - **UAST 模型文件较大且未纳入仓库**（`.gitignore` 忽略 `.onnx`），新环境要按上面的导出来恢复；检测权重则需要单独准备。建议在 Release 中提供带校验值的模型文件。
-- **没有接入 FAST-LIVO2/里程计融合**：当前只用仿真真值和传感器，实飞前要替换定位、通信延迟和真实动力学，并重新标定外参。
+- **FAST-LIVO2 尚未接管飞控定位**：它已运行并发布轨迹和点云，但飞控仍订阅 `/wheel_odom`，且 FAST-LIVO2 彩色云比几何点云稀疏。实飞前需要把 FAST-LIVO2 位姿接入控制闭环，并替换仿真真值和动力学假设。
+- **EGO-Planner 仍是可选实验模式**：默认入口保持原有的 UAST 控制器；`EGO_CONTROL=1` 的近距离接管实验中出现过对行人和桌子的接触，并且跟踪距离比 UAST 长。还需要更多静态障碍、动态穿越与丢失目标跑次，先解决 EGO 对移动障碍的预测和接管边界，再考虑设为默认。
 - **门框/目标遮挡、侧向快速障碍和狭小空间**仍是难点；建议补充更多场景变化（不同障碍速度、随机起始相位、`DYNAMIC_MODE=block` 等）和自动回归测试。
 - **接触后处理**：目标机被撞后的落地/中止/重捕策略还不完整，接触事件与“起飞脚架接地”等正常接触也需要在评估中分开说明。
 

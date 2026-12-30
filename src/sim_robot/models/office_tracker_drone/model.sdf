@@ -250,6 +250,9 @@
         <geometry><cylinder><radius>0.039</radius><length>0.036</length></cylinder></geometry>
         <material><ambient>0.17 0.23 0.34 1</ambient><diffuse>0.17 0.23 0.34 1</diffuse></material>
       </visual>
+      <!-- MID-360-like scan: 360 deg horizontal, -7..52 deg vertical, 40 rings,
+           500 horizontal samples -> 200k points/s at 10 Hz.  The renderer still
+           uses a regular spinning grid, not the MID-360 non-repetitive pattern. -->
       <sensor name="lidar" type="gpu_lidar">
         <topic>/lidar</topic>
         <ignition_frame_id>lidar_link</ignition_frame_id>
@@ -258,25 +261,25 @@
         <ray>
           <scan>
             <horizontal>
-              <samples>1800</samples>
+              <samples>500</samples>
               <min_angle>-3.14159</min_angle>
               <max_angle>3.14159</max_angle>
             </horizontal>
             <vertical>
-              <samples>16</samples>
-              <min_angle>-0.2618</min_angle>
-              <max_angle>0.2618</max_angle>
+              <samples>40</samples>
+              <min_angle>-0.1222</min_angle>
+              <max_angle>0.9076</max_angle>
             </vertical>
           </scan>
           <range>
-            <min>0.3</min>
-            <max>100</max>
+            <min>0.1</min>
+            <max>40</max>
             <resolution>0.01</resolution>
           </range>
           <noise>
             <type>gaussian</type>
             <mean>0</mean>
-            <stddev>0.01</stddev>
+            <stddev>0.02</stddev>
           </noise>
         </ray>
       </sensor>

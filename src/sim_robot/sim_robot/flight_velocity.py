@@ -84,6 +84,13 @@ class FlightVelocity(Node):
         self.lidar_offset = sensor_offsets['lidar_link']
         self.side_scan = None
         self.guard = self.declare_parameter('proximity_guard', False).value
+        self.navigation_z = self.declare_parameter('navigation_z', False).value
+        self.ego_assist = self.declare_parameter('ego_assist', False).value
+        self.ego_enter_range = self.declare_parameter('ego_enter_range', 4.0).value
+        self.ego_exit_range = self.declare_parameter('ego_exit_range', 4.8).value
+        if not (0.0 < self.ego_enter_range <= self.ego_exit_range):
+            raise ValueError('ego_enter_range must be positive and no larger than ego_exit_range')
+        self.ego_engaged = False
         self.avoidance = LocalAvoidance()
         self.guard_state = None
         self.ceiling = self.declare_parameter('max_flight_height', 2.2).value if self.guard else 1.12
@@ -157,7 +164,7 @@ class FlightVelocity(Node):
         self.create_subscription(PointCloud2, '/points_fastlio', self.observe_side_scan, lidar_qos)
         self.create_subscription(Twist, '/cmd_vel', self.update_navigation, 1)
         self.create_subscription(Path, '/plan', self.update_path, 5)
-        camera_qos = QoSProfile(depth=5) if self.uast else qos_profile_sensor_data
+        camera_qos = QoSProfile(depth=5)
         self.create_subscription(CameraInfo, '/camera/camera_info', self.clearance.calibrate, camera_qos)
         self.create_subscription(Image, '/camera/depth_image', self.observe_depth, camera_qos)
         self.create_subscription(Image, '/camera/image', self.observe_image, camera_qos)
@@ -177,19 +184,18 @@ class FlightVelocity(Node):
             if self.pose_history and self.position[0] < self.pose_history[-1][0]:
                 self.pose_history.clear()
             self.pose_history.append(self.position)
-            if self.uast is not None:
-                stamp, pose = self.position
-                point = np.array((pose.position.x, pose.position.y, pose.position.z))
-                speed = np.zeros(3)
-                acceleration = np.zeros(3)
-                if self.uast_state is not None:
-                    previous_stamp, previous_point, previous_speed, previous_accel = self.uast_state
-                    dt = (stamp - previous_stamp).nanoseconds * 1e-9
-                    if 0.005 <= dt <= 0.20:
-                        speed = 0.65 * previous_speed + 0.35 * (point - previous_point) / dt
-                        change = np.clip((speed - previous_speed) / dt, -1.5, 1.5)
-                        acceleration = 0.75 * previous_accel + 0.25 * change
-                self.uast_state = (stamp, point, speed, acceleration)
+            stamp, pose = self.position
+            point = np.array((pose.position.x, pose.position.y, pose.position.z))
+            speed = np.zeros(3)
+            acceleration = np.zeros(3)
+            if self.uast_state is not None:
+                previous_stamp, previous_point, previous_speed, previous_accel = self.uast_state
+                dt = (stamp - previous_stamp).nanoseconds * 1e-9
+                if 0.005 <= dt <= 0.20:
+                    speed = 0.65 * previous_speed + 0.35 * (point - previous_point) / dt
+                    change = np.clip((speed - previous_speed) / dt, -1.5, 1.5)
+                    acceleration = 0.75 * previous_accel + 0.25 * change
+            self.uast_state = (stamp, point, speed, acceleration)
 
     def mark_takeoff(self, position):
         self.home_xy = (position.x, position.y)
@@ -214,7 +220,8 @@ class FlightVelocity(Node):
         self.takeoff_marked = True
 
     def update_navigation(self, message):
-        if isfinite(message.linear.x) and isfinite(message.angular.z):
+        if all(isfinite(v) for v in (message.linear.x, message.linear.y,
+                                     message.linear.z, message.angular.z)):
             self.navigation = (self.get_clock().now(), message)
 
     def update_path(self, message):
@@ -436,9 +443,11 @@ class FlightVelocity(Node):
         elif below is None:
             cmd.linear.z = max(cmd.linear.z, 0.)
         if self.passage is not None:
-            _, opening, _, _, high = self.passage
+            _, opening, gate_height, _, high = self.passage
             distance_to_plane = float(opening.normal @ (opening.center-self.uast_state[1][:2]))
-            if distance_to_plane > .45 and (floor > high or below is None or below < .36):
+            needs_descent = self.position[1].position.z > gate_height + .08
+            if distance_to_plane > .45 and needs_descent and (
+                    floor > high or below is None or below < .26):
                 cmd.linear.x = cmd.linear.y = 0.
                 self.report('HOLD: waiting for descent clearance before gate')
         if above is None or above < .32:
@@ -524,7 +533,7 @@ class FlightVelocity(Node):
                 # occlusion. Keep one verified center until the rear clears.
                 if room < .04 or distance > 2.75 or abs(side) > opening.half_width+.35:
                     return
-                height = limit((low+high)/2., low+.01, high-.01)
+                height = limit(pose.position.z, low + .015, high - .015)
                 self.passage = (now, opening, height, low, high)
                 self.gate_lane = 0.
                 self.uast_plan = self.overflight = None
@@ -754,9 +763,24 @@ class FlightVelocity(Node):
     def guard_command(self, now, cmd):
         rotation = self.clearance.rotation(self.position[1].orientation)
         yaw = atan2(rotation[1, 0], rotation[0, 0])
+        observed_at, target = (None, None)
+        if self.follow_z:
+            observed_at, target = self.observed_position(now, self.targets)
+        # Restore a target-following cruise speed when a close moving obstacle
+        # made the UAST policy brake; the lidar guard still checks every roll-out.
+        cruise = None
+        exclude = None
+        if target is not None:
+            position = self.uast_state[1]
+            distance = hypot(target.x - position[0], target.y - position[1])
+            cruise = min(self.uast_max_speed, max(0.0, 1.75 * (distance - 1.40)))
+            if cruise < .5:
+                cruise = None
+            exclude = np.array((target.x, target.y))
         vx, vy, state = self.avoidance.select(
             now.nanoseconds*1e-9, self.uast_state[1], self.uast_state[2],
-            (cmd.linear.x, cmd.linear.y), yaw, self.passage is not None or self.uast_gate is not None)
+            (cmd.linear.x, cmd.linear.y), yaw, self.passage is not None or self.uast_gate is not None,
+            cruise=cruise, exclude=exclude)
         cmd.linear.x, cmd.linear.y = vx, vy
         if state != self.guard_state:
             self.guard_state = state
@@ -1061,8 +1085,28 @@ class FlightVelocity(Node):
                     self.landing_hover_height = altitude
                 self.height = self.landing_hover_height
             cmd.linear.z = limit(1.8 * (self.height - altitude), -0.35, 0.45)
+            # EGO-Planner is the close-range 3D local planner.  It is only
+            # allowed to take over while UAST has a live target and the target
+            # is near enough for the local map to cover the encounter.  When
+            # the target escapes that envelope, or is lost, UAST keeps its
+            # reactive pursuit and search/reacquisition control.
+            if self.ego_assist:
+                navigation_fresh = (
+                    self.navigation is not None and
+                    0 <= (now - self.navigation[0]).nanoseconds <= 350_000_000)
+                if (self.mission_state != 'TRACKING' or observed_target is None
+                        or not navigation_fresh):
+                    self.ego_engaged = False
+                else:
+                    target_range = hypot(observed_target.x - pose.position.x,
+                                         observed_target.y - pose.position.y)
+                    if self.ego_engaged:
+                        if target_range > self.ego_exit_range:
+                            self.ego_engaged = False
+                    elif target_range < self.ego_enter_range:
+                        self.ego_engaged = True
             uast_active = self.uast is not None and self.mission_state in (
-                '', 'SEARCHING', 'TRACKING', 'REACQUIRING')
+                '', 'SEARCHING', 'TRACKING', 'REACQUIRING') and not self.ego_engaged
             goal = self.uast_goal
             has_uast_goal = goal is not None and self.sensor_current(now, Time.from_msg(goal.header.stamp))
             if not uast_active and self.uast_gate is not None:
@@ -1093,6 +1137,9 @@ class FlightVelocity(Node):
                 if 0 <= (now - received).nanoseconds <= 350_000_000:
                     scale = NAVIGATION_YAW_LIMIT / max(NAVIGATION_YAW_LIMIT, abs(navigation.angular.z))
                     cmd.linear.x = navigation.linear.x * scale
+                    cmd.linear.y = navigation.linear.y * scale
+                    if self.navigation_z:
+                        cmd.linear.z = limit(navigation.linear.z, -0.7, 0.7)
                     cmd.angular.z = navigation.angular.z * scale
                     if landing:
                         cmd.linear.x = 0.0
@@ -1101,7 +1148,9 @@ class FlightVelocity(Node):
                             pose.position.x - self.home_xy[0], pose.position.y - self.home_xy[1]) < 1.30:
                         owner = 'HOME_APPROACH'
                     else:
-                        owner = 'NAV2_RETURN' if returning else 'MISSION' if self.uast else 'NAV2'
+                        owner = ('EGO_TRACK' if self.ego_engaged else
+                                 'NAV2_RETURN' if returning else
+                                 'MISSION' if self.uast else 'NAV2')
             gate_target = target
             if (gate_target is None and not returning and self.search_goal is not None and
                     0 <= (now - Time.from_msg(self.search_goal.header.stamp)).nanoseconds <= 400_000_000):

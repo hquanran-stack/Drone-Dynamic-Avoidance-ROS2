@@ -22,6 +22,8 @@ def crossing_height(clearance, rotation, altitude, ceiling, *, with_center=False
         return None
     front = np.percentile(d[base], 8)
     slab = inside & (np.abs(d-front) < .38)
+    if not np.any(slab):
+        return None
     if np.any(slab & (row <= 1)):
         return None
     top = np.percentile(heights[slab], 99.5)

@@ -3,6 +3,8 @@
 set -eo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 REPO="$PWD"
+PLANNER="${PLANNER:-uast}"
+EGO_CONTROL="${EGO_CONTROL:-0}"
 export PYTHONNOUSERSITE=1 ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-73}" ROS_LOCALHOST_ONLY=1
 export PYTHONPATH="$REPO/deps/uast_runtime${PYTHONPATH:+:$PYTHONPATH}"
 export IGN_PARTITION="dynamic_patrol_${ROS_DOMAIN_ID}_$UID"
@@ -38,9 +40,14 @@ if [[ -d "$ign_gui" && -z "${IGN_GUI_PLUGIN_PATH:-}" ]]; then
         export QT_PLUGIN_PATH="$ign_prefix/lib/x86_64-linux-gnu/qt5/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
     fi
 fi
-for p in ros_gz_sim ros_gz_bridge nav2_bringup nav2_planner nav2_controller nav2_bt_navigator nav2_behaviors nav2_lifecycle_manager rviz2; do
+for p in ros_gz_sim ros_gz_bridge nav2_bringup nav2_planner nav2_controller nav2_bt_navigator nav2_behaviors nav2_lifecycle_manager rviz2 fast_livo; do
     ros2 pkg prefix "$p" >/dev/null
 done
+if [[ "$PLANNER" == ego ]]; then
+    for p in ego_planner quadrotor_msgs; do ros2 pkg prefix "$p" >/dev/null; done
+else
+    PLANNER=uast
+fi
 if [[ "$(ros2 pkg prefix sim_robot)" != "$REPO/install" ]]; then
     echo 'Unexpected sim_robot workspace. Open a clean shell.' >&2; exit 1
 fi
@@ -54,21 +61,32 @@ if grep -Eq '^/(clock|cmd_vel|office_tracker_drone/cmd_vel|ground_truth)$' <<<"$
     exit 1
 fi
 PIDS=()
+OPTIONAL_PIDS=()
 cleanup() {
   trap - EXIT INT TERM
-  for pid in "${PIDS[@]}"; do kill -INT -- "-$pid" 2>/dev/null || true; done
+  for pid in "${PIDS[@]}" "${OPTIONAL_PIDS[@]}"; do kill -INT -- "-$pid" 2>/dev/null || true; done
   sleep 3
-  for pid in "${PIDS[@]}"; do kill -TERM -- "-$pid" 2>/dev/null || true; done
+  for pid in "${PIDS[@]}" "${OPTIONAL_PIDS[@]}"; do kill -TERM -- "-$pid" 2>/dev/null || true; done
   sleep 1
-  for pid in "${PIDS[@]}"; do kill -KILL -- "-$pid" 2>/dev/null || true; done
+  for pid in "${PIDS[@]}" "${OPTIONAL_PIDS[@]}"; do kill -KILL -- "-$pid" 2>/dev/null || true; done
   wait || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 echo "[drone-viz] Starting Gazebo GUI + tracker drone + 5 gates + H pad + 5 dynamic obstacles..."
-setsid ros2 launch sim_robot sim.launch.py \
-  world:=indoor_office_dynamic.sdf vehicle:=drone \
-  follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-2.20}" uast_model:="$REPO/tools/office-uast.onnx" \
+sim_args=(world:=indoor_office_dynamic.sdf vehicle:=drone)
+if [[ "$PLANNER" == ego ]]; then
+  # EGO plans and is shown in RViz.  It only gets the velocity handoff when
+  # EGO_CONTROL=1; the default remains UAST flight control because EGO's
+  # close-range tracking and moving-obstacle handoff are still experimental.
+  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-2.20}" uast_model:="$REPO/tools/office-uast.onnx")
+  if [[ "$EGO_CONTROL" == 1 ]]; then
+    sim_args+=(navigation_z:=true ego_assist:=true)
+  fi
+else
+  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-2.20}" uast_model:="$REPO/tools/office-uast.onnx")
+fi
+setsid ros2 launch sim_robot sim.launch.py "${sim_args[@]}" \
   software_rendering:=false gui:=true gui_gpu:=false \
   dynamic_obstacles:=true dynamic_mode:="${DYNAMIC_MODE:-patrol}" dynamic_speed_scale:="${DYNAMIC_SPEED_SCALE:-0.85}" \
   >"$OUT_DYN/drone_sim.log" 2>&1 &
@@ -90,6 +108,11 @@ PIDS+=($!)
 
 setsid python3 "$REPO/tools/monitor_follow.py" "$OUT_DYN" --ros-args -p use_sim_time:=true \
   >"$OUT_DYN/monitor.log" 2>&1 &
+PIDS+=($!)
+
+echo "[drone-viz] Starting FAST-LIVO2 mapping (MID-360-like 40-line lidar)..."
+setsid ros2 launch sim_robot fastlivo2.launch.py vehicle:=drone \
+  >"$OUT_DYN/drone_fastlivo.log" 2>&1 &
 PIDS+=($!)
 
 # Wait briefly for Gazebo world server, then spawn the red target drone and fly it through the gates
@@ -152,10 +175,16 @@ setsid ros2 run nav2_lifecycle_manager lifecycle_manager --ros-args \
   >"$OUT_DYN/drone_lifecycle.log" 2>&1 &
 PIDS+=($!)
 
-echo "[drone-viz] Starting RViz2..."
+echo "[drone-viz] Starting RViz2 (Nav2/costmap view)..."
 setsid rviz2 -d "$cfg/dynamic-nav2.rviz" --ros-args -p use_sim_time:=true \
   >"$OUT_DYN/drone_rviz.log" 2>&1 &
 PIDS+=($!)
+if [[ "${FASTLIVO_RVIZ:-1}" == 1 ]]; then
+  echo "[drone-viz] Starting FAST-LIVO2 fusion view (/cloud_registered RGB + /path)..."
+  setsid rviz2 -d "$REPO/tools/fastlivo2-fusion.rviz" --ros-args -p use_sim_time:=true \
+    >"$OUT_DYN/drone_rviz_fusion.log" 2>&1 &
+  PIDS+=($!)
+fi
 
 echo "[drone-viz] Starting RGB-D target detector (YOLO weights if present, red-body fallback otherwise)..."
 setsid python3 "$REPO/tools/office_target_range.py" --target drone --vehicle drone \
@@ -164,11 +193,32 @@ setsid python3 "$REPO/tools/office_target_range.py" --target drone --vehicle dro
 PIDS+=($!)
 
 echo "[drone-viz] Starting visual target follower through dynamic obstacles & gates..."
-setsid ros2 run sim_robot target_follower --ros-args -p use_sim_time:=true \
+follower_remap=()
+if [[ "$PLANNER" == ego ]]; then
+  # Keep the two /cmd_vel publishers separate: EGO bridge publishes /cmd_vel,
+  # target_follower publishes its UAST velocity on follower_cmd_vel instead.
+  follower_remap=(-r cmd_vel:=/office_demo/follower_cmd_vel)
+fi
+setsid ros2 run sim_robot target_follower --ros-args "${follower_remap[@]}" -p use_sim_time:=true \
   -p follow_distance:=1.40 -p target_timeout:=0.8 -p search_on_loss:=true \
   -p bounded_recovery:=true -p use_uast:=true -p mission:=false -p search_bearing_deg:=-80.0 -p land_after_m:=30.0 \
   >"$OUT_DYN/drone_follower.log" 2>&1 &
 PIDS+=($!)
+
+if [[ "$PLANNER" == ego ]]; then
+  EGO_PARAMS="$(ros2 pkg prefix sim_robot)/share/sim_robot/config/ego_planner.yaml"
+  if [[ "$EGO_CONTROL" == 1 ]]; then
+    echo "[drone-viz] Starting EGO-Planner 3D local planner (experimental control handoff)..."
+  else
+    echo "[drone-viz] Starting EGO-Planner 3D local planner (advisory; UAST controls)..."
+  fi
+  setsid ros2 launch sim_robot ego_planner.launch.py params_file:="$EGO_PARAMS" \
+    >"$OUT_DYN/drone_ego.log" 2>&1 &
+  OPTIONAL_PIDS+=($!)
+  setsid ros2 run sim_robot ego_bridge --ros-args -p use_sim_time:=true \
+    >"$OUT_DYN/drone_ego_bridge.log" 2>&1 &
+  OPTIONAL_PIDS+=($!)
+fi
 
 echo "Follow progress: tail -f $OUT_DYN/drone_follower.log"
 wait -n "${PIDS[@]}"

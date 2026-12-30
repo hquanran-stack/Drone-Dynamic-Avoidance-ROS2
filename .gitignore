@@ -17,6 +17,7 @@ build/
 install/
 log/
 Log/*.txt
+src/fast_livo/Log/
 logs/
 *.log
 *.pid

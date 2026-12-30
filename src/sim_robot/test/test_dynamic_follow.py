@@ -112,6 +112,16 @@ class DynamicFollowTest(unittest.TestCase):
         camera.depth[:36] = np.inf
         self.assertGreater(crossing_height(camera,np.eye(3),1.,2.2),1.3)
 
+    def test_crossing_height_tolerates_sparse_depth_slab(self):
+        depth = np.full((90, 90), np.inf)
+        # Eight low points, but the nearest return is far from the 8th
+        # percentile, so the distance slab would otherwise be empty.
+        depth[4, 4] = 0.3
+        depth[4, 5:12] = 1.5
+        camera = SimpleNamespace(depth=depth, mount=(0., 0., 0.),
+            rays=(np.zeros((1, 90)), np.zeros((90, 1))))
+        self.assertIsNone(crossing_height(camera, np.eye(3), .6, 2.2))
+
 
 if __name__ == '__main__':
     unittest.main()

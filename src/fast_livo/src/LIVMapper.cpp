@@ -1330,17 +1330,24 @@ void LIVMapper::publish_frame_world(const rclcpp::Publisher<sensor_msgs::msg::Po
 
   /*** Publish Frame ***/
   sensor_msgs::msg::PointCloud2 laserCloudmsg;
+  bool publish_cloud = false;
   if (slam_mode_ == LIVO && LidarMeasures.lio_vio_flg == VIO)
   {
     pcl::toROSMsg(*laserCloudWorldRGB, laserCloudmsg);
+    publish_cloud = !laserCloudWorldRGB->empty();
   }
   if (slam_mode_ == ONLY_LIO || slam_mode_ == ONLY_LO)
-  { 
-    pcl::toROSMsg(*pcl_w_wait_pub, laserCloudmsg); 
+  {
+    pcl::toROSMsg(*pcl_w_wait_pub, laserCloudmsg);
+    publish_cloud = !pcl_w_wait_pub->empty();
   }
   laserCloudmsg.header.stamp = this->node->get_clock()->now(); //.fromSec(last_timestamp_lidar);
   laserCloudmsg.header.frame_id = "camera_init";
-  pubLaserCloudFullRes->publish(laserCloudmsg);
+  // In LIVO mode LIO updates have no RGB points. Publishing those empty clouds
+  // makes RViz clear the colored display at the LIO rate, which looks like the
+  // camera is not used at all. Keep the last valid RGB cloud instead.
+  if (publish_cloud)
+    pubLaserCloudFullRes->publish(laserCloudmsg);
 
   /**************** save map ****************/
   /* 1. make sure you have enough memories

@@ -8,8 +8,8 @@
       img_en: 1
       lidar_en: 1
     preprocess:
-      lidar_type: 2  # Velodyne VLP-16
-      scan_line: 16
+      lidar_type: 2  # Velodyne-format cloud from cloud_adapter (MID-360-like 40 rings)
+      scan_line: 40
       point_filter_num: 2
       filter_size_surf: 0.25
       blind: 0.35

@@ -49,9 +49,10 @@ NP_TYPE = {PointField.FLOAT32: '<f4', PointField.FLOAT64: '<f8',
 class CloudAdapter(Node):
     def __init__(self):
         super().__init__('cloud_adapter')
-        # 下限用 0.35 而不是雷达的最小量程 0.3：Gazebo（ogre1 渲染）每帧会在正好 0.30 m 处
-        # 产生约 1500 个假点，各个方位都有，跟着车一起移动，会在地图上沿轨迹留下一串圆圈
-        self.min_range = self.declare_parameter('min_range', 0.35).value
+        # MID-360-style sensor has a 0.1 m minimum range.  Keep a small margin;
+        # if the renderer produces boundary artifacts at the exact sensor minimum,
+        # raise this parameter back to 0.35 m.
+        self.min_range = self.declare_parameter('min_range', 0.15).value
         self.max_range = self.declare_parameter('max_range', 100.0).value
         self.point_time = self.declare_parameter('point_time', 1e-6).value   # 秒
         if self.declare_parameter('relay_sim_clock', False).value:
