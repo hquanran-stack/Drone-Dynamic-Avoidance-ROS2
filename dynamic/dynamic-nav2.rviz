@@ -1,0 +1,115 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 28
+    - Class: rviz_default_plugins/Map
+      Name: Global Costmap
+      Enabled: true
+      Alpha: 0.65
+      Color Scheme: costmap
+      Draw Behind: true
+      Topic:
+        Value: /global_costmap/costmap
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+      Update Topic:
+        Value: /global_costmap/costmap_updates
+    - Class: rviz_default_plugins/Map
+      Name: Local Costmap
+      Enabled: true
+      Alpha: 0.55
+      Color Scheme: costmap
+      Draw Behind: false
+      Topic:
+        Value: /local_costmap/costmap
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+      Update Topic:
+        Value: /local_costmap/costmap_updates
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Live LiDAR (/points_fastlio)
+      Enabled: true
+      Topic:
+        Value: /points_fastlio
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+      Position Transformer: XYZ
+      Color Transformer: AxisColor
+      Axis: Z
+      Style: Flat Squares
+      Size (m): 0.045
+      Alpha: 0.9
+      Decay Time: 0.2
+    - Class: rviz_default_plugins/Path
+      Name: Nav2 Plan (/plan)
+      Enabled: true
+      Topic:
+        Value: /plan
+      Color: 45; 210; 255
+      Line Style: Lines
+    - Class: rviz_default_plugins/Polygon
+      Name: Robot Footprint
+      Enabled: true
+      Topic:
+        Value: /local_costmap/published_footprint
+      Color: 255; 175; 40
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Axes: true
+      Show Names: false
+      Marker Scale: 0.6
+    - Class: rviz_default_plugins/Image
+      Name: Front Camera (/camera/image)
+      Enabled: true
+      Topic:
+        Value: /camera/image
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Normalize Range: true
+  Global Options:
+    Background Color: 32; 34; 40
+    Fixed Frame: odom
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Dynamic Office 3D
+      Distance: 16.5
+      Focal Point:
+        X: 0.0
+        Y: 0.0
+        Z: 0.5
+      Pitch: 0.85
+      Yaw: 4.55
+    Saved:
+      - Class: rviz_default_plugins/TopDownOrtho
+        Name: Top Down
+        Scale: 42
+        X: 0.0
+        Y: 0.0
+Window Geometry:
+  Width: 1200
+  Height: 800
+  X: 60
+  Y: 40
+  Front Camera (/camera/image):
+    collapsed: false
