@@ -6,11 +6,29 @@ Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿�
 
 ### 2026-12-30 最新运行（4.00 m 高度上限 + 门框三维避障）
 
-[视频合集页（可播放）](docs/demo-2026-12-30/index.html) · [Gazebo 全景（webm）](docs/demo-2026-12-30/gazebo-gate.webm) · [FAST-LIVO2 RGB+相机（webm）](docs/demo-2026-12-30/fastlivo2-fusion.webm) · [Nav2 RViz（webm）](docs/demo-2026-12-30/nav2-rviz.webm)
+GitHub README 不支持内嵌 webm/mp4；下面 **GIF 直接自动循环播放**，无需下载。高清完整视频在 GIF 下方。
+
+**起步：前视相机 + FAST-LIVO2 彩色融合**
+
+![起步：前视相机与彩色融合](docs/demo-2026-12-30/follow-early.gif)
+
+**第一门越障**
 
 ![第一门越障](docs/demo-2026-12-30/gate-fast.gif)
 
+**FAST-LIVO2 彩色融合 + 前视相机**
+
 ![FAST-LIVO2 彩色融合与相机](docs/demo-2026-12-30/fastlivo2-fusion.gif)
+
+**越门后目标捕获**
+
+![越门后目标捕获](docs/demo-2026-12-30/fusion-overflight.gif)
+
+**Nav2 RViz：点云、代价地图、动态障碍预测**
+
+![Nav2 RViz](docs/demo-2026-12-30/nav2-map.gif)
+
+完整视频（webm，高清下载/本地播放）：[Gazebo 全景](docs/demo-2026-12-30/gazebo-gate.webm) · [FAST-LIVO2 RGB+相机](docs/demo-2026-12-30/fastlivo2-fusion.webm) · [Nav2 RViz](docs/demo-2026-12-30/nav2-rviz.webm) · [视频合集页（HTML）](docs/demo-2026-12-30/index.html)
 
 验证数据：[validation.json](docs/demo-2026-12-30/validation.json) · [contacts.jsonl](docs/demo-2026-12-30/contacts.jsonl) · [flight.csv](docs/demo-2026-12-30/flight.csv)
 
