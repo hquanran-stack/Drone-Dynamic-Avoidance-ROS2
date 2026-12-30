@@ -93,8 +93,8 @@ class FlightVelocity(Node):
         self.ego_engaged = False
         self.avoidance = LocalAvoidance()
         self.guard_state = None
-        self.ceiling = self.declare_parameter('max_flight_height', 2.2).value if self.guard else 1.12
-        if not .85 <= self.ceiling <= 2.4:
+        self.ceiling = self.declare_parameter('max_flight_height', 4.0).value if self.guard else 1.12
+        if not .85 <= self.ceiling <= 5.0:
             raise ValueError('invalid Office flight height')
         self.vertical_ranges = {}
         self.view_limit = None
@@ -450,6 +450,31 @@ class FlightVelocity(Node):
                     floor > high or below is None or below < .26):
                 cmd.linear.x = cmd.linear.y = 0.
                 self.report('HOLD: waiting for descent clearance before gate')
+        # Treat a detected gate upper beam as a 3D obstacle.  Without this the
+        # overflight controller can settle at 2.1-2.2 m and graze a 2.0 m beam.
+        # When the drone is in the unsafe vertical band near the frame, either
+        # clear the top with a real margin or drop into the measured opening.
+        if not gate and self.gate_observation is not None:
+            stamp, opening = self.gate_observation
+            if -SIM_CLOCK_LAG_NS <= (now-stamp).nanoseconds <= 1_000_000_000:
+                pos = self.uast_state[1]
+                ahead = float(opening.normal @ (pos[:2] - opening.center))
+                lateral = float(opening.tangent @ (pos[:2] - opening.center))
+                if -3.0 < ahead < .75 and abs(lateral) <= opening.half_width + .30:
+                    through_max = min(self.ceiling, opening.top - ABOVE_BODY - .035)
+                    over_min = opening.overflight_min
+                    can_overfly = self.ceiling >= over_min
+                    if not can_overfly:
+                        over_min = self.ceiling
+                    if over_min > through_max + .12 and through_max + .03 < altitude < over_min - .03:
+                        if can_overfly and altitude > (through_max + over_min) * .5:
+                            cmd.linear.z = max(cmd.linear.z,
+                                               limit(2.2*(over_min-altitude), -.22, .80))
+                        else:
+                            cmd.linear.z = min(cmd.linear.z,
+                                               limit(2.0*(through_max-altitude), -.60, .45))
+                        if -.8 < ahead < .25:
+                            cmd.linear.x = cmd.linear.y = 0.
         if above is None or above < .32:
             cmd.linear.z = min(cmd.linear.z, 0.)
         # Reserve braking room for the current climb rate.
@@ -532,6 +557,11 @@ class FlightVelocity(Node):
                 # A search point can move back across the frame after visual
                 # occlusion. Keep one verified center until the rear clears.
                 if room < .04 or distance > 2.75 or abs(side) > opening.half_width+.35:
+                    return
+                # If already safely above the top beam there is no reason to
+                # dive through the gate; keep the measured frame so the vertical
+                # safety layer can ensure overflight clearance.
+                if self.ceiling >= opening.overflight_min and pose.position.z >= opening.overflight_min:
                     return
                 height = limit(pose.position.z, low + .015, high - .015)
                 self.passage = (now, opening, height, low, high)

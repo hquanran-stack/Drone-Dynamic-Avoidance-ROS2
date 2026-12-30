@@ -207,7 +207,7 @@ def generate_launch_description():
                               description='动态障碍物速度倍率 (0.0-3.0)'),
         DeclareLaunchArgument('vehicle', default_value='rover', choices=['rover', 'drone']),
         DeclareLaunchArgument('follow_z', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('max_flight_height', default_value='2.20'),
+        DeclareLaunchArgument('max_flight_height', default_value='4.00'),
         DeclareLaunchArgument('navigation_z', default_value='false', choices=['true', 'false'],
                               description='Accept vertical velocity from the navigation command (EGO-Planner)'),
         DeclareLaunchArgument('ego_assist', default_value='false', choices=['true', 'false'],

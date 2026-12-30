@@ -116,10 +116,10 @@ class LocalAvoidance:
                 ca, sa = np.cos(angle), np.sin(angle)
                 candidates.append(detour_speed * (wish_unit * ca + left * sa))
             candidates.extend(UNIT * min(.88, speed))
-        if not gate and moving_near:
+        if moving_near:
             # Fast escapes remain available even when the tracker's wish has
-            # collapsed (e.g. while reacquiring), so a nearby pedestrian cannot
-            # overtake a drone that is only allowed to crawl away.
+            # collapsed (e.g. while reacquiring) or the drone is inside a gate,
+            # so a nearby pedestrian cannot overtake a drone that is crawling.
             candidates.extend(UNIT * min(2.5, max(speed, 1.4)))
         if not gate or nearest < .63:
             candidates.extend(UNIT * .42)

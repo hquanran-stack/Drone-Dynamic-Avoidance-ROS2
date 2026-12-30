@@ -79,12 +79,12 @@ if [[ "$PLANNER" == ego ]]; then
   # EGO plans and is shown in RViz.  It only gets the velocity handoff when
   # EGO_CONTROL=1; the default remains UAST flight control because EGO's
   # close-range tracking and moving-obstacle handoff are still experimental.
-  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-2.20}" uast_model:="$REPO/tools/office-uast.onnx")
+  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-4.00}" uast_model:="$REPO/tools/office-uast.onnx")
   if [[ "$EGO_CONTROL" == 1 ]]; then
     sim_args+=(navigation_z:=true ego_assist:=true)
   fi
 else
-  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-2.20}" uast_model:="$REPO/tools/office-uast.onnx")
+  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-4.00}" uast_model:="$REPO/tools/office-uast.onnx")
 fi
 setsid ros2 launch sim_robot sim.launch.py "${sim_args[@]}" \
   software_rendering:=false gui:=true gui_gpu:=false \

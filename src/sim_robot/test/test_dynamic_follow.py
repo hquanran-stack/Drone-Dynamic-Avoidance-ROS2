@@ -112,6 +112,12 @@ class DynamicFollowTest(unittest.TestCase):
         camera.depth[:36] = np.inf
         self.assertGreater(crossing_height(camera,np.eye(3),1.,2.2),1.3)
 
+    def test_floor_memory_above_drone_is_ignored(self):
+        seen = [(21.4, np.array([2.8, -.9]), 2.13)]
+        here = np.array([2.1, -.7, 2.05])
+        velocity = np.array([.7, 0., 0.])
+        self.assertEqual(approach_floor(seen, 22.7, here, velocity, 2.2), 0.)
+
     def test_crossing_height_tolerates_sparse_depth_slab(self):
         depth = np.full((90, 90), np.inf)
         # Eight low points, but the nearest return is far from the 8th

@@ -26,6 +26,11 @@ class GateOpening:
     def tangent(self):
         return np.array([-self.normal[1], self.normal[0]])
 
+    @property
+    def overflight_min(self):
+        # Upper beam bottom + beam thickness + body below-center extent + margin.
+        return self.top + .12 + BELOW_BODY + .20
+
     def allows_passage(self, trajectory, low, high):
         """Check the swept body inside the frame slab, including a partial approach."""
         offsets = trajectory[:, :2] - self.center

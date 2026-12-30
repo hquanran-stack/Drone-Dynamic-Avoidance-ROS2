@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drone Dynamic Avoidance · 2026-12-30</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #12151c; color: #e8ecf3; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 1.75rem; margin: 0 0 6px; }
+    h2 { font-size: 1.15rem; margin: 32px 0 10px; }
+    p { color: #c3cbd8; }
+    .lead { color: #98a5b8; }
+    .links { margin: 14px 0 22px; }
+    a { color: #78c8ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .note { border-left: 3px solid #e6a94b; padding: 8px 14px; background: #1c2028; color: #d9dee6; }
+    video { width: 100%; height: auto; display: block; border-radius: 10px; background: #000; border: 1px solid #303747; }
+    figure { margin: 16px 0 28px; }
+    figcaption { color: #98a5b8; font-size: .92rem; margin-top: 8px; }
+    code { color: #ffd58a; }
+    .back { margin-top: 34px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Drone Dynamic Avoidance · 2026-12-30</h1>
+  <p class="lead">UAST 视觉跟踪 + MID-360 点云避障 + FAST-LIVO2 彩色融合。飞行高度上限 4.00 m，门框上梁按三维障碍处理。</p>
+  <div class="links">
+    <a href="../../README.md">返回 README</a> ·
+    <a href="gazebo-gate.webm">Gazebo 完整视频</a> ·
+    <a href="fastlivo2-fusion.webm">FAST-LIVO2 融合完整视频</a> ·
+    <a href="nav2-rviz.webm">Nav2 RViz 完整视频</a>
+    ·
+    <a href="validation.json">验证摘要</a> ·
+    <a href="contacts.jsonl">接触记录</a>
+  </div>
+
+  <figure>
+    <video controls playsinline preload="metadata" poster="gazebo-poster.jpg">
+      <source src="gazebo-gate.webm" type="video/webm">
+    </video>
+    <figcaption>Gazebo 全景。无人机以约 2.5 m 高度越过第一门，不再被门框控制器拉回门洞中心。</figcaption>
+  </figure>
+
+  <figure>
+    <video controls playsinline preload="metadata" poster="fusion-poster.jpg">
+      <source src="fastlivo2-fusion.webm" type="video/webm">
+    </video>
+    <figcaption>FAST-LIVO2 融合 RViz：前视相机画面 + 带 RGB 颜色的 <code>/cloud_registered</code> 彩色融合点云 + 几何点云/轨迹。</figcaption>
+  </figure>
+
+  <figure>
+    <video controls playsinline preload="metadata" poster="nav2-poster.jpg">
+      <source src="nav2-rviz.webm" type="video/webm">
+    </video>
+    <figcaption>Nav2 RViz：雷达点云、代价地图、动态障碍预测、目标路径与机体轮廓。</figcaption>
+  </figure>
+
+  <p class="note">本轮验证：没有动态障碍接触，也没有门框碰撞；唯一接触是追踪机起飞时脚架接地。为了速度，门上方越障导致目标短暂进入前视盲区并触发重捕（REACQUIRING），随后重新捕获目标。</p>
+  <p class="back"><a href="../../README.md">← 返回 README</a></p>
+</main>
+</body>
+</html>

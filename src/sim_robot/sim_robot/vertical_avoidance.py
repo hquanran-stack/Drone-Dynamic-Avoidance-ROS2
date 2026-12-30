@@ -56,7 +56,10 @@ def approach_floor(history, now, position, velocity, ceiling):
     floor = 0.
     for stamp, center, height in history:
         age = now-stamp
-        if not 0 <= age < 2.6 or position[2] < height-.38:
+        # Only a surface at or below the airframe can be a floor.  A stale
+        # obstacle top above the drone was previously kept for up to 2.6 s and
+        # injected a climb command while the gate wanted to descend.
+        if not 0 <= age < 2.6 or position[2] < height - .06:
             continue
         # Reserve the displacement until the downward sensor sees the surface.
         delta = center-position[:2]
