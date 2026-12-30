@@ -67,6 +67,51 @@ class DroneDetector:
         return (x0, y0, x1, y1), float(confidence)
 
 
+class ColorDroneDetector:
+    """Camera-only fallback for the red target when YOLO weights are unavailable.
+
+    The Office target is the only saturated red object in the scene.  A red
+    connected component supplies the bounding box; the existing red-body and
+    depth-consistency check in ``drone_depth`` still validates the measurement.
+    """
+
+    def detect(self, frame):
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        # Tight red only: the orange boxes/cone sit around Hue 20-23 deg (OpenCV 10-11).
+        red = cv2.inRange(hsv, (0, 150, 60), (7, 255, 255))
+        red |= cv2.inRange(hsv, (173, 150, 60), (179, 255, 255))
+        red = cv2.morphologyEx(red, cv2.MORPH_CLOSE, np.ones((3, 3), dtype='uint8'))
+        _, _, stats, _ = cv2.connectedComponentsWithStats(red)
+        if len(stats) < 2:
+            return None
+        target = int(np.argmax(stats[1:, cv2.CC_STAT_AREA])) + 1
+        x, y, width, height, area = stats[target]
+        if area < 24 or width < 4 or height < 4:
+            return None
+        # Reject thin red lines (e.g. signs or trim); the drone body is compact.
+        if max(width, height) > 8 * min(width, height):
+            return None
+        # A shape score for the bearing hint, not a learned probability.
+        score = min(.95, .55 + .45 * area / (width * height))
+        return (int(x), int(y), int(x + width), int(y + height)), float(score)
+
+    def confirm(self, bounds, measurement, intrinsics, stamp):
+        if measurement is None:
+            return False
+        _, point, _ = measurement
+        left, top, right, bottom = bounds
+        fx, fy = intrinsics[:2]
+        width, height = (right-left)*point[2]/fx, (bottom-top)*point[2]/fy
+        if not (.045 <= width <= .58 and .025 <= height <= .42):
+            return False
+        previous = getattr(self, 'candidate', None)
+        self.candidate = (stamp, point)
+        if previous is None:
+            return False
+        dt = stamp-previous[0]
+        return 0. < dt < .18 and np.linalg.norm(point-previous[1]) < .17 + (4.+2.*point[2])*dt
+
+
 class TargetRange(Node):
     def __init__(self, *, render=True, target='box', vehicle='rover',
                  drone_weights=DEFAULT_DRONE_WEIGHTS, downward=False, reliable_rgbd=False, uast_mask=False):
@@ -76,8 +121,15 @@ class TargetRange(Node):
         self.downward = downward
         self.camera_offset = downward_camera_offset() if downward else mounts(vehicle)['camera_link']
         if target == 'drone':
-            self.detector = DroneDetector(drone_weights)
-            self.get_logger().info(f'YOLO drone detector loaded from {drone_weights}')
+            try:
+                self.detector = DroneDetector(drone_weights)
+                self.detector_label = 'YOLO DRONE'
+                self.get_logger().info(f'YOLO drone detector loaded from {drone_weights}')
+            except FileNotFoundError:
+                self.detector = ColorDroneDetector()
+                self.detector_label = 'COLOR DRONE'
+                self.get_logger().warning(
+                    f'YOLO weights not found at {drone_weights}; using the red-body RGB-D detector')
         self.mask_publisher = (self.create_publisher(Image, '/office_demo/uast_mask', 5)
                                if uast_mask and target == 'drone' and not downward else None)
         self.image_target = (self.create_publisher(Vector3Stamped, '/office_demo/uast_image_target', 5)
@@ -191,8 +243,13 @@ class TargetRange(Node):
         pixels = None
         if self.target == 'drone':
             observation = None
-            message, secondary = 'YOLO DRONE   |   NO FIX', 'Waiting for a drone in the RGB image'
+            message, secondary = self.detector_label + '   |   NO FIX', 'Waiting for a drone in the RGB image'
             detection = self.detector.detect(frame)
+            distance = self.drone_depth(frame, depth_map, detection[0]) if detection else None
+            if detection and isinstance(self.detector, ColorDroneDetector):
+                stamp = color.header.stamp.sec + 1e-9*color.header.stamp.nanosec
+                if not self.detector.confirm(detection[0], distance, self.intrinsics, stamp):
+                    detection = None
             if self.image_target is not None:
                 hint = Vector3Stamped(header=color.header)
                 if detection is not None:
@@ -206,8 +263,8 @@ class TargetRange(Node):
                 bounds, confidence = detection
                 x0, y0, x1, y1 = bounds
                 outline = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
-                label = f'YOLO DRONE {confidence:.0%}'
-                distance = self.drone_depth(frame, depth_map, bounds)
+                label = (f'{self.detector_label} {confidence:.0%}' if isinstance(self.detector, DroneDetector)
+                         else 'COLOR + RGB-D')
                 if distance is not None:
                     pixel, point, pixels = distance
                     observation = label, outline, pixel, point

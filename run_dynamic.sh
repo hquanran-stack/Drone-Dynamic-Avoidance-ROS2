@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Dynamic Nav2 patrol. The red drone follows its own scripted route.
+# V2 visual pursuit with UAST and lidar avoidance. The red drone follows its own scripted route.
 set -eo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 REPO="$PWD"
 export PYTHONNOUSERSITE=1 ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-73}" ROS_LOCALHOST_ONLY=1
+export PYTHONPATH="$REPO/deps/uast_runtime${PYTHONPATH:+:$PYTHONPATH}"
 export IGN_PARTITION="dynamic_patrol_${ROS_DOMAIN_ID}_$UID"
 source /opt/ros/humble/setup.bash
 if [[ ! -r install/local_setup.bash || ! -x deps/bin/move_dynamic_obstacles || ! -x deps/bin/move_office_target ]]; then
     echo 'Build first: ./build_dynamic.sh' >&2; exit 1
 fi
 source install/local_setup.bash
+export PYTHONPATH="$(ros2 pkg prefix ros_gz_interfaces)/local/lib/python3.10/dist-packages:$PYTHONPATH"
+python3 -c "from ros_gz_interfaces.msg import Contacts"
 cfg="$REPO/dynamic"
 OUT_DYN="$REPO/log/patrol-$(date +%Y%m%d-%H%M%S)-$$"
 export ROS_LOG_DIR="$OUT_DYN/ros"
@@ -17,6 +20,24 @@ mkdir -p "$ROS_LOG_DIR"
 echo "Logs: $OUT_DYN"
 echo "Domain: $ROS_DOMAIN_ID  Partition: $IGN_PARTITION"
 command -v ign >/dev/null || { echo 'Gazebo Fortress is required' >&2; exit 1; }
+# A relocated Gazebo (e.g. a sysroot prefix) needs its GUI plugin and Qt search
+# paths exported explicitly; normally the system package sets these itself.
+ign_prefix=$(cd "$(dirname "$(readlink -f "$(command -v ign)")")/.." && pwd)
+ign_gui="$ign_prefix/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui"
+ign_gui_plugins="$ign_prefix/lib/x86_64-linux-gnu/ign-gui-6/plugins"
+if [[ -d "$ign_gui" && -z "${IGN_GUI_PLUGIN_PATH:-}" ]]; then
+    export IGN_GUI_PLUGIN_PATH="$ign_gui:$ign_gui_plugins"
+    export IGN_GAZEBO_GUI_PLUGIN_PATH="$ign_gui"
+    if [[ -d "$ign_prefix/share/ignition/ignition-gazebo6/gui" ]]; then
+        export IGN_GAZEBO_GUI_CONFIG_PATH="$ign_prefix/share/ignition/ignition-gazebo6/gui"
+    fi
+    if [[ -d "$ign_prefix/lib/x86_64-linux-gnu/qt5/qml" ]]; then
+        export QML2_IMPORT_PATH="$ign_gui:$ign_gui_plugins:$ign_prefix/lib/x86_64-linux-gnu/qt5/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
+    fi
+    if [[ -d "$ign_prefix/lib/x86_64-linux-gnu/qt5/plugins" ]]; then
+        export QT_PLUGIN_PATH="$ign_prefix/lib/x86_64-linux-gnu/qt5/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    fi
+fi
 for p in ros_gz_sim ros_gz_bridge nav2_bringup nav2_planner nav2_controller nav2_bt_navigator nav2_behaviors nav2_lifecycle_manager rviz2; do
     ros2 pkg prefix "$p" >/dev/null
 done
@@ -47,9 +68,28 @@ trap 'exit 130' INT TERM
 echo "[drone-viz] Starting Gazebo GUI + tracker drone + 5 gates + H pad + 5 dynamic obstacles..."
 setsid ros2 launch sim_robot sim.launch.py \
   world:=indoor_office_dynamic.sdf vehicle:=drone \
-  follow_z:=false software_rendering:=false gui:=true gui_gpu:=false \
+  follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-2.20}" uast_model:="$REPO/tools/office-uast.onnx" \
+  software_rendering:=false gui:=true gui_gpu:=false \
   dynamic_obstacles:=true dynamic_mode:="${DYNAMIC_MODE:-patrol}" dynamic_speed_scale:="${DYNAMIC_SPEED_SCALE:-0.85}" \
   >"$OUT_DYN/drone_sim.log" 2>&1 &
+PIDS+=($!)
+
+# Evaluation only. Pose_V contains both drones and all obstacles in one physics snapshot.
+contacts=()
+for craft in tracker target; do
+  for part in 0 1 2; do
+    model=office_tracker_drone/link/base_link
+    if [[ $craft == target ]]; then model=office_moving_target/link/body; fi
+    contacts+=("/world/indoor_office/model/$model/sensor/${craft}_contact_$part/contact@ros_gz_interfaces/msg/Contacts[gz.msgs.Contacts")
+  done
+done
+setsid ros2 run ros_gz_bridge parameter_bridge "${contacts[@]}" \
+  '/world/indoor_office/dynamic_pose/info@tf2_msgs/msg/TFMessage[ignition.msgs.Pose_V' \
+  >"$OUT_DYN/contact_bridge.log" 2>&1 &
+PIDS+=($!)
+
+setsid python3 "$REPO/tools/monitor_follow.py" "$OUT_DYN" --ros-args -p use_sim_time:=true \
+  >"$OUT_DYN/monitor.log" 2>&1 &
 PIDS+=($!)
 
 # Wait briefly for Gazebo world server, then spawn the red target drone and fly it through the gates
@@ -57,21 +97,28 @@ sleep 4
 echo "[drone-viz] Spawning red target drone flying extended gate route..."
 timeout 25 ros2 run ros_gz_sim create \
   -world indoor_office -file "$REPO/tools/office-target-drone.sdf" \
-  -name office_moving_target -x -3.27 -y -3.16 -z 0.96 \
+  -name office_moving_target -x -2.60 -y -3.16 -z 0.96 \
   >>"$OUT_DYN/drone_target.log" 2>&1
 
 setsid "$REPO/deps/bin/move_office_target" extended drone variable continuous 0.85 \
   >>"$OUT_DYN/drone_target.log" 2>&1 &
 PIDS+=($!)
 
+# Target ground truth is for evaluation only; the tracker uses the RGB-D camera measurement.
+setsid ros2 run ros_gz_bridge parameter_bridge \
+  '/office_demo/target_truth@geometry_msgs/msg/PoseStamped[ignition.msgs.Pose' \
+  >"$OUT_DYN/drone_target_truth.log" 2>&1 &
+PIDS+=($!)
+
 NAV2_PARAMS_DEFAULT=$(ros2 pkg prefix nav2_bringup)/share/nav2_bringup/params/nav2_params.yaml
 OFFICE_PARAMS=$(ros2 pkg prefix sim_robot)/share/sim_robot/config/office_nav2.yaml
 DRONE_PARAMS=$(ros2 pkg prefix sim_robot)/share/sim_robot/config/office_nav2_drone.yaml
 OVERRIDE_PARAMS="$cfg/drone_nav2_override.yaml"
-BT_XML="$cfg/dynamic_recovery_bt.xml"
+BT_XML="$cfg/dynamic_follow_bt.xml"
 
 echo "[drone-viz] Starting Nav2 stack (drone profile + recovery BT)..."
 setsid ros2 run nav2_controller controller_server --ros-args \
+  -r cmd_vel:=/office_demo/nav_cmd_vel \
   --params-file "$NAV2_PARAMS_DEFAULT" --params-file "$OFFICE_PARAMS" \
   --params-file "$DRONE_PARAMS" --params-file "$OVERRIDE_PARAMS" \
   >"$OUT_DYN/drone_controller.log" 2>&1 &
@@ -84,12 +131,14 @@ setsid ros2 run nav2_planner planner_server --ros-args \
 PIDS+=($!)
 
 setsid ros2 run nav2_behaviors behavior_server --ros-args \
+  -r cmd_vel:=/office_demo/nav_cmd_vel \
   --params-file "$NAV2_PARAMS_DEFAULT" --params-file "$OFFICE_PARAMS" \
   --params-file "$DRONE_PARAMS" --params-file "$OVERRIDE_PARAMS" \
   >"$OUT_DYN/drone_behavior.log" 2>&1 &
 PIDS+=($!)
 
 setsid ros2 run nav2_bt_navigator bt_navigator --ros-args \
+  -r goal_update:=/office_demo/follow_goal \
   --params-file "$NAV2_PARAMS_DEFAULT" --params-file "$OFFICE_PARAMS" \
   --params-file "$DRONE_PARAMS" --params-file "$OVERRIDE_PARAMS" \
   -p default_nav_to_pose_bt_xml:="$BT_XML" \
@@ -108,10 +157,18 @@ setsid rviz2 -d "$cfg/dynamic-nav2.rviz" --ros-args -p use_sim_time:=true \
   >"$OUT_DYN/drone_rviz.log" 2>&1 &
 PIDS+=($!)
 
-echo "[drone-viz] Starting autonomous drone patrol through dynamic obstacles & gates..."
-setsid python3 "$cfg/drone_patrol.py" \
-  >"$OUT_DYN/drone_patrol.log" 2>&1 &
+echo "[drone-viz] Starting RGB-D target detector (YOLO weights if present, red-body fallback otherwise)..."
+setsid python3 "$REPO/tools/office_target_range.py" --target drone --vehicle drone \
+  --reliable-rgbd --headless --uast-mask --drone-weights "$REPO/tools/office-drone-yolo.onnx" \
+  >"$OUT_DYN/drone_target_range.log" 2>&1 &
 PIDS+=($!)
 
-echo "Follow progress: tail -f $OUT_DYN/drone_patrol.log"
+echo "[drone-viz] Starting visual target follower through dynamic obstacles & gates..."
+setsid ros2 run sim_robot target_follower --ros-args -p use_sim_time:=true \
+  -p follow_distance:=1.40 -p target_timeout:=0.8 -p search_on_loss:=true \
+  -p bounded_recovery:=true -p use_uast:=true -p mission:=false -p search_bearing_deg:=-80.0 -p land_after_m:=30.0 \
+  >"$OUT_DYN/drone_follower.log" 2>&1 &
+PIDS+=($!)
+
+echo "Follow progress: tail -f $OUT_DYN/drone_follower.log"
 wait -n "${PIDS[@]}"

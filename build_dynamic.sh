@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Minimal desktop build for Gazebo + Nav2 patrol. No UAST inference or mapping.
+# Desktop simulation build. UAST weights and Python runtime are provisioned separately.
 set -eo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 source /opt/ros/humble/setup.bash

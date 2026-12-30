@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三视图与三维占用</title>
+<style>
+*{box-sizing:border-box}body{max-width:1080px;margin:4% auto;padding:0 20px;font:16px/1.7 system-ui,sans-serif;color:#172d3c;background:#f4f7f8}h1{font-size:clamp(22px,4vw,34px);margin:.3em 0}small{color:#386379;letter-spacing:.08em}#plots,section{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}article,section,footer{background:white;border:1px solid #dbe5eb;border-radius:15px;padding:18px}h2{font-size:18px;margin:0}svg{width:100%;display:block}article p{margin:0;text-align:center}input{width:85%;accent-color:#147e89;display:block}button{font:inherit;cursor:pointer;background:#125963;color:white;padding:8px 15px;border:0;border-radius:8px;margin:0 8px 6px 0}strong{color:#b04723}#status{font-size:20px;font-weight:650}label{padding-left:10px}footer{margin-top:15px} @media(max-width:700px){#plots,section{grid-template-columns:1fr}svg{max-width:285px;margin:auto}}</style>
+<small>V2　/　独立原理演示 · 非实测数据</small>
+<h1>同一格在三张图里都被挡住，真的有障碍吗？</h1>
+<p>橙色格代表障碍的投影，蓝绿色圆圈代表要检查的点。拖动滑块，或者把第四个障碍放进中心。观察三个投影有没有变化。</p>
+<button id="reset">重置到中心</button><button id="toggle">在中心放入第四个障碍</button>
+<section id="controls"></section><div id="plots"></div><footer><div id="status"></div><div id="why"></div></footer>
+<p>三个障碍的体素坐标分别为 A (2, 2, 0)、B (2, 0, 2)、C (0, 2, 2)。每张图沿缺少的轴投影，只保存是否存在占用。示例忽略机身尺寸，飞行时还要沿轨迹检查整个机体和同一时刻的动态障碍。</p>
+<script>
+const $=id=>document.getElementById(id),axes='XYZ',base=[[2,2,0],[2,0,2],[0,2,2]];
+let extra=false;
+$('controls').innerHTML=[...axes].map((a,i)=>'<label>'+a+'　<output id=o'+i+'></output><input type=range min=0 max=4 value=2 id=i'+i+'></label>').join('');
+function render(){
+ const p=[0,1,2].map(i=>+$('i'+i).value),ob=extra?[...base,[2,2,2]]:base;
+ p.forEach((v,i)=>$('o'+i).value=v);
+ let count=0;
+ $('plots').innerHTML=[[0,1,'俯视'],[0,2,'侧视'],[1,2,'正视']].map(([a,b,t])=>{
+ let s='<svg viewBox="0 0 280 276" xmlns="http://www.w3.org/2000/svg">';
+ const occupied=(x,y)=>ob.some(q=>q[a]===x&&q[b]===y);
+ for(let x=0;x<5;x++)for(let y=0;y<5;y++){
+ let u=28+46*x,v=14+46*(4-y);
+ s+='<rect x="'+u+'" y="'+v+'" width="43" height="43" rx="5" fill="'+(occupied(x,y)?'#ffb88c':'#eaf0f3')+'"/>';
+ if(x===p[a]&&y===p[b])s+='<circle cx="'+(u+21.5)+'" cy="'+(v+21.5)+'" r="15" fill="none" stroke="#007583" stroke-width="4"/>';
+ }
+ for(let i=0;i<5;i++)s+='<g font-size="13" fill="#36617a"><text x="'+(45+46*i)+'" y="261">'+i+'</text><text x="9" y="'+(224-46*i)+'">'+i+'</text></g>';
+ s+='<text x="265" y="261">'+axes[a]+'</text><text x="7" y="16">'+axes[b]+'</text></svg>';
+ const hit=occupied(p[a],p[b]);count+=hit?1:0;
+ return '<article><h2>'+axes[a]+axes[b]+'　'+t+'</h2>'+s+'<p>'+(hit?'<strong>与障碍投影重合</strong>':'投影为空')+'</p></article>'
+ }).join('');
+ const full=ob.some(q=>q.every((v,i)=>v===p[i]));
+ $('status').textContent='点 ('+p.join(', ')+')　·　'+count+' 个投影重合　·　三维位置'+(full?'被占用':'为空');
+ $('why').textContent=count===3?(full?'中心现在确实有障碍，但三张投影和放入前完全一样。':'三个不同位置的障碍分别挡住一张图。直接合并会把中心的空位误判成障碍。'):'在这个完全已知的离散场景里，任一投影为空，就能排除该点被占用。真实传感器还需要区分未知和空闲。';
+ $('toggle').textContent=extra?'移除中心障碍':'在中心放入第四个障碍';
+}
+$('controls').oninput=render;$('reset').onclick=()=>{[0,1,2].forEach(i=>$('i'+i).value=2);extra=false;render()};$('toggle').onclick=()=>{extra=!extra;render()};render()
+</script></html>

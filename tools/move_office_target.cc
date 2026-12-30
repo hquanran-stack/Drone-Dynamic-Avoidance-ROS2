@@ -8,11 +8,14 @@
 #include <cstdlib>
 #include <iostream>
 #include <iterator>
+#include <mutex>
 #include <string_view>
 #include <thread>
 #include <ignition/msgs/boolean.pb.h>
 #include <ignition/msgs/clock.pb.h>
 #include <ignition/msgs/pose.pb.h>
+#include <ignition/msgs/pose_v.pb.h>
+#include <ignition/msgs/twist.pb.h>
 #include <ignition/transport/Node.hh>
 
 namespace {
@@ -26,8 +29,8 @@ struct Waypoint {
 // Gazebo world coordinates. Wait for Nav2, cross the doorway, then swing south
 // of the east pillar before turning north into the open aisle.
 constexpr std::array<Waypoint, 11> office_route{{
-    {0.0, -3.27, -3.16},
-    {6.0, -3.27, -3.16},
+    {0.0, -2.60, -3.16},
+    {6.0, -2.60, -3.16},
     {10.5, -2.10, -2.65},
     {17.5, -1.23, -0.45},
     {20.5, -0.50, -0.12},
@@ -42,7 +45,7 @@ constexpr std::array<Waypoint, 11> office_route{{
 // A closed route through the east gates and the west alcove practice gate.
 constexpr double flight_time_scale = 1.20;
 constexpr std::array<Waypoint, 38> flight_route{{
-    {0.0, -3.27, -3.16, 0.96},
+    {0.0, -2.60, -3.16, 0.96},
     {2.0, -2.03, -2.77, 1.13},
     {4.9, -1.53, -0.93, 1.32},
     {6.9, -0.74, 0.11, 1.25},
@@ -79,7 +82,7 @@ constexpr std::array<Waypoint, 38> flight_route{{
     {76.82, -3.62, -3.48, 0.80},
     {79.12, -5.15, -3.57, 1.02},
     {80.92, -4.30, -3.95, 1.14},
-    {82.62, -3.27, -3.16, 0.96},
+    {82.62, -2.60, -3.16, 0.96},
 }};
 
 // The extended route branches into the annex after rounding the east pillar,
@@ -207,6 +210,31 @@ int main(int argc, char **argv) {
   if (mission && !node.Subscribe("/office_demo/target_motion", control)) return 1;
   auto truth = node.Advertise<ignition::msgs::Pose>("/office_demo/target_truth");
   auto landing_started = node.Advertise<ignition::msgs::Boolean>("/office_demo/target_landing_started");
+  auto velocity_command = node.Advertise<ignition::msgs::Twist>("/office_moving_target/cmd_vel");
+  struct TargetPose {
+    double x = 0, y = 0, z = 0, yaw = 0;
+    bool valid = false;
+  };
+  std::mutex pose_mutex;
+  TargetPose actual;
+  const std::function<void(const ignition::msgs::Pose_V &)> on_poses =
+      [&](const ignition::msgs::Pose_V &msg) {
+        std::lock_guard<std::mutex> lock(pose_mutex);
+        for (int i = 0; i < msg.pose_size(); ++i) {
+          const auto &p = msg.pose(i);
+          if (p.name() != "office_moving_target") continue;
+          const auto &pos = p.position();
+          const auto &q = p.orientation();
+          actual.x = pos.x();
+          actual.y = pos.y();
+          actual.z = pos.z();
+          actual.yaw = std::atan2(2 * (q.w() * q.z() + q.x() * q.y()),
+                                  1 - 2 * (q.y() * q.y() + q.z() * q.z()));
+          actual.valid = true;
+          break;
+        }
+      };
+  if (!node.Subscribe("/world/indoor_office/dynamic_pose/info", on_poses)) return 1;
   const std::function<void(const Clock&)> read_clock = [&](const Clock &clock) {
     sim_time.store(clock.sim().sec() + 1e-9 * clock.sim().nsec());
   };
@@ -227,7 +255,7 @@ int main(int argc, char **argv) {
     const double flight_time = std::fmod(elapsed * flight_time_scale * pace, flight_route.back().elapsed);
     auto target = route == "office"
         ? (vary_altitude ? route_position(flight_route, flight_time, true) : route_position(office_route, elapsed))
-        : Waypoint{elapsed, -3.27 + 0.25 * std::sin(phase), -3.16 + 0.48 * std::sin(phase * 0.66)};
+        : Waypoint{elapsed, -2.60 + 0.25 * std::sin(phase), -3.16 + 0.48 * std::sin(phase * 0.66)};
     if (target_kind == "drone" && !vary_altitude) {
       target.z = 0.96 + 0.07 * std::sin(elapsed * 0.9);
     } else if (vary_altitude && route == "simple") {
@@ -266,16 +294,52 @@ int main(int argc, char **argv) {
           target.z += (touchdown_height - target.z) * smoothstep((elapsed_landing - braking_time) / 3.0);
         }
       }
-      ignition::msgs::Pose pose;
-      pose.set_name("office_moving_target");
-      pose.mutable_position()->set_x(target.x);
-      pose.mutable_position()->set_y(target.y);
-      pose.mutable_position()->set_z(target.z);
-      pose.mutable_orientation()->set_w(1.0);
-      ignition::msgs::Boolean reply;
-      bool accepted = false;
-      if (node.Request("/world/indoor_office/set_pose", pose, 350, reply, accepted)
-          && accepted && reply.data()) {
+      double ax = 0, ay = 0, az = 0, ayaw = 0;
+      bool have_pose = false;
+      {
+        std::lock_guard<std::mutex> lock(pose_mutex);
+        have_pose = actual.valid;
+        ax = actual.x;
+        ay = actual.y;
+        az = actual.z;
+        ayaw = actual.yaw;
+      }
+      const double dt = 0.02;
+      const double e0 = std::max(0.0, elapsed - dt);
+      const auto before = target_at(e0);
+      const auto after = target_at(std::max(0.0, elapsed) + dt);
+      const double span = std::max(1e-3, (std::max(0.0, elapsed) + dt) - e0);
+      const double ffx = (after.x - before.x) / span;
+      const double ffy = (after.y - before.y) / span;
+      const double ffz = (after.z - before.z) / span;
+      ignition::msgs::Twist cmd;
+      if (have_pose) {
+        double vx = ffx + 1.2 * (target.x - ax);
+        double vy = ffy + 1.2 * (target.y - ay);
+        const double horizontal = std::hypot(vx, vy);
+        if (horizontal > 1.2) {
+          vx *= 1.2 / horizontal;
+          vy *= 1.2 / horizontal;
+        }
+        double vz = std::clamp(ffz + 1.5 * (target.z - az), -0.5, 0.5);
+        double yaw_goal = ayaw;
+        if (std::hypot(ffx, ffy) > 0.10) yaw_goal = std::atan2(ffy, ffx);
+        const double wz = std::clamp(1.8 * std::atan2(std::sin(yaw_goal - ayaw), std::cos(yaw_goal - ayaw)), -1.5, 1.5);
+        const double c = std::cos(ayaw), s = std::sin(ayaw);
+        cmd.mutable_linear()->set_x(c * vx + s * vy);
+        cmd.mutable_linear()->set_y(-s * vx + c * vy);
+        cmd.mutable_linear()->set_z(vz);
+        cmd.mutable_angular()->set_z(wz);
+      }
+      velocity_command.Publish(cmd);
+      if (have_pose) {
+        ignition::msgs::Pose pose;
+        pose.set_name("office_moving_target");
+        pose.mutable_position()->set_x(ax);
+        pose.mutable_position()->set_y(ay);
+        pose.mutable_position()->set_z(az);
+        pose.mutable_orientation()->set_w(std::cos(ayaw * 0.5));
+        pose.mutable_orientation()->set_z(std::sin(ayaw * 0.5));
         auto *stamp = pose.mutable_header()->mutable_stamp();
         stamp->set_sec(static_cast<int64_t>(now));
         stamp->set_nsec(static_cast<int32_t>((now - std::floor(now)) * 1e9));
@@ -283,11 +347,11 @@ int main(int argc, char **argv) {
         frame->set_key("frame_id");
         frame->add_value("world");
         truth.Publish(pose);
-        if (mission && landing_clock >= 0.0) {
-          ignition::msgs::Boolean notice;
-          notice.set_data(true);
-          landing_started.Publish(notice);
-        }
+      }
+      if (mission && landing_clock >= 0.0) {
+        ignition::msgs::Boolean notice;
+        notice.set_data(true);
+        landing_started.Publish(notice);
       }
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(20));

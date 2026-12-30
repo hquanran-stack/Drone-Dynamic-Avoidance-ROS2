@@ -86,6 +86,12 @@ def gazebo(context):
             ))
         else:
             print(f'[sim.launch.py] WARNING: dynamic obstacle mover not found at {mover}', flush=True)
+        # Publish the moving-obstacle ground-truth poses for monitoring and RViz.
+        actions.append(Node(
+            package='ros_gz_bridge', executable='parameter_bridge', name='obstacle_pose_bridge',
+            arguments=['/dynamic_obstacles/poses@tf2_msgs/msg/TFMessage[ignition.msgs.Pose_V'],
+            parameters=[{'use_sim_time': True}], output='screen',
+        ))
 
     model_name = MODEL_NAMES[vehicle]
     initial_yaw = LaunchConfiguration('initial_yaw').perform(context)
@@ -129,6 +135,7 @@ def gazebo(context):
         actions.append(Node(
             package='ros_gz_bridge', executable='parameter_bridge', name='down_camera_bridge',
             arguments=[
+                '/office_demo/overhead@sensor_msgs/msg/Image[ignition.msgs.Image',
                 '/camera_down/image@sensor_msgs/msg/Image[ignition.msgs.Image',
                 '/camera_down/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image',
                 '/camera_down/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
@@ -137,6 +144,8 @@ def gazebo(context):
         flight = Node(package='sim_robot', executable='flight_velocity',
                       parameters=[{
                           'use_sim_time': True,
+                          'max_flight_height': ParameterValue(LaunchConfiguration('max_flight_height'), value_type=float),
+                          'proximity_guard': use_dynamic and LaunchConfiguration('proximity_guard').perform(context) == 'true',
                           'follow_z': ParameterValue(LaunchConfiguration('follow_z'), value_type=bool),
                           'uast_model': ParameterValue(LaunchConfiguration('uast_model'), value_type=str),
                           'uast_max_speed': ParameterValue(LaunchConfiguration('uast_max_speed'), value_type=float),
@@ -194,6 +203,8 @@ def generate_launch_description():
                               description='动态障碍物速度倍率 (0.0-3.0)'),
         DeclareLaunchArgument('vehicle', default_value='rover', choices=['rover', 'drone']),
         DeclareLaunchArgument('follow_z', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('max_flight_height', default_value='2.2'),
+        DeclareLaunchArgument('proximity_guard', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('uast_model', default_value=''),
         DeclareLaunchArgument('uast_max_speed', default_value='2.05'),
         DeclareLaunchArgument('initial_yaw', default_value='0.0'),

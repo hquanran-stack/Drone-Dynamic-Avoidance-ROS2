@@ -1,30 +1,122 @@
-# Drone Dynamic Avoidance ROS 2
+# Drone Dynamic Avoidance ROS 2 · V2
 
-在 Ubuntu 22.04、ROS 2 Humble 和 Gazebo Fortress 下运行室内无人机动态障碍巡逻。场景包含 3 个移动箱、2 个行人、5 个方门和独立飞行的红色目标机。巡逻机按五个 Nav2 航点依次飞行，在 RViz2 查看前视相机、实时激光点云、路线和代价地图。
+Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本航线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、激光雷达局部避障、上下方深度和门框约束飞行。场景包含三个移动箱、两名行人和五个门框。Nav2 只负责走廊绕行/恢复，当前入口不运行 FAST-LIVO2。仅用于仿真。
 
-**当前验证范围**　红机按脚本飞行，巡逻机使用固定航点。这个入口没有启动视觉跟踪或 FAST-LIVO2。航点到达不代表全程无接触，尚未完成动态障碍下的闭环跟踪验收。仅用于仿真。
+## 演示
+
+[完整跟飞演示视频（webm）](docs/v2/office-follow.webm) · [前视相机视频（webm）](docs/v2/camera.webm) · [三视图占用原理演示（html）](docs/v2/planes.html)
+
+![追踪机跟随目标穿过门框](docs/v2/gate.jpg)
+
+![为移动障碍让行/后退](docs/v2/yield.jpg)
+
+![Gazebo 场景](docs/v2/gazebo.png)
+
+![RViz 中的点云、代价地图、预测穿越代价与预测轨迹](docs/v2/rviz.png)
+
+截图与视频来自 V2 `release` 跑次（约 57 秒）。RViz 中橙色区域是通过激光点簇运动估计得到的移动障碍前方范围，黄色细线为预测的目标轨迹。
+
+## V2 相对 V1 改进了什么
+
+V1 是固定五个 Nav2 航点的巡逻：不跟踪目标机，红机用 `set_pose` 直接移动，属于运动学体；与移动障碍相遇时只能靠 2D 代价地图停下/恢复，窄处容易被箱体夹住。早期固定航点评测中出现过航点超时和毫米级净空，红机也能直接穿过行人而不受影响。
+
+V2 的改动：
+
+| 方面 | V1 | V2 |
+| --- | --- | --- |
+| 任务 | 固定航点巡逻 | 前视 RGB-D 视觉跟踪红机；丢失目标后先飞向预测/最后观测位置，超过限定搜索窗口后停止追逐陈旧位置，改为限制角度观察 |
+| 感知 | 固定为无目标跟踪入口 | 同步 RGB-D：YOLO 权重存在时用 YOLO，否则用紧红色分割 + 深度一致性 + 机身尺寸 + 连续帧确认；输出目标相对位置、UAST 掩膜和图像方位提示 |
+| 目标机 | `set_pose` 瞬移的运动学体，碰撞无后果，起点在行人轨迹上 | 物理刚体（惯量、旋翼、`MulticopterVelocityControl`），由速度和 PD 控制器驱动；碰撞会推偏/坠落；起点移到安全位置 |
+| 跟踪与机体 | 追踪机水平速度上限约 1 m/s，俯仰/高度基本不调 | 启用 UAST 视觉跟踪与 `follow_z` 高度跟随；速度/加速度上限提高（水平控制 1.35→3.0 m/s²，机体速度增益 2.7→3.5，最大线加速度 1.5→4.0 m/s²），俯仰角随加速变化；UAST 水平速度默认上限 2.50 m/s，飞行高度参考上限默认 2.20 m（可调） |
+| 动态避障 | Nav2 2D costmap + RPP 碰撞停车/恢复 | 激光点云按角度扇区聚成点簇，跟踪点簇运动并估计速度；在预测会被移动物体扫过的前方 1.6 m × 0.9 m 区域增加代价，选择绕后、侧移、减速或后退；RViz 显示 `/office_demo/predicted_obstacles` |
+| 垂直避障 | 固定飞行高度 | 上方/下方深度相机与前方深度：可临时选择越过低障碍的高度；目标离得近时限制高度以保持在视野内；下降时记住最近障碍高度；门框约束优先 |
+| 姿态与门框 | 仅简单速度/偏航限制 | 根据滚转/俯仰、偏航角速度和目标在画面中的位置降低速度；门框接近改为在测得门框的切向/法向坐标中控制，预留机身边缘和门柱余量，可从夹住的门角倒出 |
+| 评估 | 日志零散，无接触统计 | 接触传感器接入 Gazebo，新增 `tools/monitor_follow.py` 同步记录两架无人机、障碍物位姿、速度、姿态、净空、避障状态和真实接触；真值只用于评估 |
+| 测试/文档 | 无 | 新增 12 个纯逻辑回归测试；`docs/v2` 下放演示视频、截图和可交互的三视图原理页 |
+
+## 各环节原理
+
+1. **目标检测与测距**（`tools/office_target_range.py`）：同步 RGB 与深度图。YOLO 权重存在时输出检测框；缺失时使用紧红色阈值（避开橙色箱子和交通锥），再做深度一致性、机身物理尺寸和相邻两帧位置确认，减少误检。随后把红色机身像素投影为 `base_link` 下的目标相对位置 `/office_demo/target_relative`，同时生成 40×24 的 UAST 目标掩膜和图像方位/置信度提示。
+2. **目标状态估计与跟随目标**（`src/sim_robot/sim_robot/target_follower.py`）：把视觉测量转到 `odom`，用 `TargetPrediction` 估计短期速度/加速度并外推；在目标前方保持约 1.40 m 的跟随点，向 Nav2 发布 `follow_goal`，向 UAST 发布跟踪点。目标丢失时不再原地停下扫描，而是飞向预测/最后位置；启用 `bounded_recovery` 后，超过限定搜索窗口会停止追逐陈旧位置，只在有限角度内观察。
+3. **UAST 策略**（`src/sim_robot/sim_robot/uast_policy.py` + `flight_velocity.py`）：使用 `tools/office-uast.onnx`。输入为 160×96 深度、40×24 掩膜和归一化后的速度/加速度/相对目标状态，网络输出 15 组末端位置、速度和加速度并打分；节点把候选轨迹经五次多项式展开成速度候选，再用前视深度净空、门框和目标状态筛选，选出最终速度。
+4. **局部移动障碍避让**（`proximity.py`、`motion_cost.py`）：雷达点云投影成 180 个 2° 扇区并保留最近点，按角度聚类为 0.14–0.88 m 宽的紧凑表面；用 0.05–0.56 s 的历史匹配点簇中心估计移动速度。对前方 1.6 m 内、预测会被物体扫过的区域加非对称代价，再从 16 个方向候选里选速度；状态机输出 `SLOW / SIDESTEP / YIELD_SLOW / YIELD_SIDESTEP / YIELD_RETREAT / BRAKE / RETREAT` 等提示。
+5. **垂直避障与目标可见性**（`vertical_avoidance.py`、新增的上方深度相机）：前方深度中先找到满足高度的低障碍顶面，再选一个临时越障高度；同时计算目标在当前水平距离下在画面中的上边界，限制机体高度避免目标出画。下降阶段用最近前方深度命中建立地板记忆，填补前后相机盲区。上下方深度、门框和高度上限共同约束垂直速度。
+6. **姿态、速度与门框**（`attitude.py`、`gate_approach.py`）：根据滚转/俯仰角、偏航角速度和目标出画程度限速；门框先用连续两帧一致的门框观测确认，再在门框切向/法向坐标里控制前进、横移、升降和转向，并按预测位移预留门柱余量，门角被夹时先倒出再对准。
+7. **红色目标机**（`tools/move_office_target.cc`、`tools/office-target-drone.sdf`）：目标机是带惯量、四个旋翼和 `MulticopterVelocityControl` 的物理体；驱动器读取实际位姿，按脚本航线的位置/速度做速度和 PD 闭环，发布 `/office_moving_target/cmd_vel`。碰撞通过 Gazebo 物理引擎生效；机身和脚架装有接触传感器。
+8. **Nav2 的角色**（`run_dynamic.sh`、`dynamic/dynamic_follow_bt.xml`）：只用 Nav2 的规划/恢复行为提供目标点更新和走廊绕行参考；`controller_server` 的 `cmd_vel` 重映射到 `/office_demo/nav_cmd_vel`，由 `target_follower` 转发到最终飞行控制。真正的跟飞速度由 UAST 与安全控制层决定。
+9. **评估**（`tools/monitor_follow.py`）：订阅同一物理快照的 `dynamic_pose/info`、两架无人机的接触传感器、`ground_truth`、目标真值和视觉测量；写入 `flight.csv`、`contacts.jsonl`、`summary.json`。净空是包围球保守估计，负值不等于真实接触；接触以物理接触传感器为准。真值只用于评估，不进入控制。
+
+## 验证结果
+
+V2 `release` 跑次（57.2 s，1021 个同步样本，1179 条视觉测量）：
+
+- 追踪机与目标水平距离：最小 1.76 m，平均 3.43 m，最大 6.25 m（这是视觉跟随过程的实际记录，不是终端锁定距离）。
+- 追踪机高度 0.26–2.17 m，目标机高度 0.50–1.37 m；高度跟随和越障策略在工作。
+- 追踪机对五个移动障碍的保守净空最小值分别为：`dyn_box_west` 0.413 m、`dyn_ped_west` 0.189 m、`dyn_box_doorway` 0.465 m、`dyn_ped_east` 0.186 m、`dyn_box_east` 0.440 m。
+- 实际接触：仅追踪机脚架在起飞时接触地面 1 次；没有追踪机与动态障碍或目标机的接触记录。
+- 避障状态采样中触发过 `YIELD_SLOW`、`YIELD_SIDESTEP`、`YIELD_RETREAT`、`SIDESTEP`、`SLOW`、`BRAKE`、`RETREAT` 等，共记录 15 个预测代价改变控制的区段。
+
+更长的 181 s 跑次中追踪机出现过对行人的负保守净空（最低 -0.47 m，但真实接触计数为 0），目标机因为仍是脚本飞行，撞到移动箱/行人共 5 次；说明当前版本不能承诺全程无接触。完整跑次／跟飞记录见 `outputs/V2/`（仓库外），本仓库 `docs/v2/` 保留了 release 的截图、视频和说明页。
+
+原始摘要：`docs/v2/validation-release.json`。
 
 ## 快速启动
 
 在配置 ROS 2 Humble 软件源的系统中安装依赖。
 
 ```bash
-sudo apt install build-essential pkg-config python3-colcon-common-extensions python3-numpy python3-opencv \
-  ros-humble-ros-base ros-humble-ros-gz ros-humble-rviz2 ros-humble-tf2-geometry-msgs \
-  ros-humble-sensor-msgs-py ros-humble-navigation2 ros-humble-nav2-bringup \
-  ros-humble-nav2-regulated-pure-pursuit-controller libignition-transport11-dev \
-  libignition-msgs8-dev libignition-math6-dev
+sudo apt install build-essential pkg-config python3-colcon-common-extensions python3-numpy python3-opencv python3-pyqt5 \
+  ros-humble-ros-base ros-humble-ros-gz ros-humble-ros-gz-interfaces ros-humble-rviz2 \
+  ros-humble-tf2-geometry-msgs ros-humble-sensor-msgs-py ros-humble-navigation2 \
+  ros-humble-nav2-bringup ros-humble-nav2-regulated-pure-pursuit-controller \
+  libignition-transport11-dev libignition-msgs8-dev libignition-math6-dev
+```
+
+准备 UAST 模型和运行时（UAST 上游公开了训练权重；`office-uast.onnx` 由仓库脚本导出，SHA-256 与 `MODELS.sha256` 一致）：
+
+```bash
+python3 -m pip install --target deps/uast_runtime numpy==1.26.4 onnxruntime==1.18.1
+git clone https://github.com/qinliangql/UAST.git vendor/UAST
+git -C vendor/UAST checkout --detach 1fcf5e0d34fc2cb2a0b7cf66d83374f39adb61bf
+python3 -m pip install --target deps/uast_export --index-url https://download.pytorch.org/whl/cpu torch==2.4.1+cpu
+python3 -m pip install --upgrade --target deps/uast_export numpy==1.24.4 scipy==1.10.1 onnx==1.16.2 ruamel.yaml==0.18.6 onnxruntime==1.18.1
+PYTHONPATH="$PWD/deps/uast_export" CUDA_VISIBLE_DEVICES='' python3 tools/export_office_uast.py
+grep 'office-uast.onnx' MODELS.sha256 | sha256sum -c -
+```
+
+`tools/office-drone-yolo.onnx` 是上游没有随仓库发布的专用检测权重；有该文件时优先使用 YOLO，没有时自动回退到上面的红色 RGB-D 检测。`tools/office-uast.onnx` 按原项目约定由外部恢复，仓库的 `.gitignore` 会忽略模型文件。
+
+```bash
 ./build_dynamic.sh
 ./run_dynamic.sh --check
 ./run_dynamic.sh
 ```
 
-默认使用 ROS 域 73，仅本机通信。需要可用的图形桌面和 OGRE2 渲染。终端输出本轮日志目录，查看其中的 `drone_patrol.log` 和 `drone_controller.log`。按 Ctrl+C 结束。巡逻入口无需 ONNX 模型。
+默认使用 ROS 域 73，仅本机通信。需要可用的图形桌面和 OGRE2 渲染。按 Ctrl+C 结束。
 
 - `DYNAMIC_MODE=block ./run_dynamic.sh` 让障碍物停在航线附近。
-- `DYNAMIC_SPEED_SCALE=1.0 ./run_dynamic.sh` 调整往返速度。默认 0.85。
-- `dynamic/` 包含航点、Nav2 参数、恢复行为树和 RViz 配置。
-- `src/sim_robot/worlds/indoor_office_dynamic.sdf` 与 `tools/move_dynamic_obstacles.cc` 提供动态场景和障碍物驱动。
+- `DYNAMIC_SPEED_SCALE=1.0 ./run_dynamic.sh` 调整障碍物往返速度，默认 0.85。
+- `UAST_MAX_SPEED=2.50 MAX_FLIGHT_HEIGHT=2.20 ./run_dynamic.sh` 指定跟飞水平速度与高度的参考上限，单位分别为米每秒和米。UAST 速度参数范围为 0.8 到 2.6，高度为 0.85 到 2.4。实际飞行受惯性、门框和传感器影响。
+- `source install/local_setup.bash && python3 -B -m unittest discover -s src/sim_robot/test` 在加载 ROS 2 环境后运行回归测试。
+
+### 查看日志
+
+每次启动会显示本轮 `log/patrol-*` 路径。先检查 `contact_bridge.log` 和 `monitor.log`，若桥接失败或姿态样本为空，不能把零计数解释为无碰撞。
+
+- `flight.csv` 记录同步模型快照、水平跟踪距离、搜索状态、避障状态及最近里程计速度和欧拉角。速度和角速度来自独立话题，参考 `odom_s` 核对时差。
+- `summary.json` 中的 `yield_intervals` 是预测代价改变控制选择的连续区段数。净空用无人机包围球保守估计，负值不能直接判定接触。
+- `contacts.jsonl` 按两架无人机各自的机身和脚架接触传感器记录，按对方模型分组，间隔超过 0.25 秒重新计数。起飞脚架接地也会记录。红机仍按脚本飞行，没有接入追踪机的避障控制。
+- `drone_follower.log`、`drone_sim.log` 和 `drone_target_range.log` 分别记录跟飞状态、飞行控制与检测后端。真值话题只用于评估。
+
+## 需要改进的地方
+
+- **红色目标机仍按脚本飞行**，不会主动避开移动箱和行人；物理碰撞会把它推偏或撞落，长时间跑动时可能中断跟随。需要给目标机也加入避障，或提供安全的目标航线。
+- **动态避障是局部水平和垂直决策**，不是通用三维轨迹规划。长跑和过门测试中追踪机仍出现过保守净空为负或一次真实接触；需要增加多次、多相位、多速度的统计验收和更明确的安全阈值。
+- **检测回退不是学习模型**：缺少红色专用 YOLO 权重时，红色物体、遮挡和远处小目标可能导致漏检/误检；需要恢复或训练检测权重，并评估不同光照、视角和遮挡。
+- **UAST 模型文件较大且未纳入仓库**（`.gitignore` 忽略 `.onnx`），新环境要按上面的导出来恢复；检测权重则需要单独准备。建议在 Release 中提供带校验值的模型文件。
+- **没有接入 FAST-LIVO2/里程计融合**：当前只用仿真真值和传感器，实飞前要替换定位、通信延迟和真实动力学，并重新标定外参。
+- **门框/目标遮挡、侧向快速障碍和狭小空间**仍是难点；建议补充更多场景变化（不同障碍速度、随机起始相位、`DYNAMIC_MODE=block` 等）和自动回归测试。
+- **接触后处理**：目标机被撞后的落地/中止/重捕策略还不完整，接触事件与“起飞脚架接地”等正常接触也需要在评估中分开说明。
 
 ## 来源与范围
 

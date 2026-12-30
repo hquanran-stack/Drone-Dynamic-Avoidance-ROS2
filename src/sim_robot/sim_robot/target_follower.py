@@ -51,6 +51,7 @@ class TargetFollower(Node):
         self.follow_distance = self.declare_parameter('follow_distance', DEFAULT_FOLLOW_DISTANCE).value
         self.timeout = self.declare_parameter('target_timeout', 0.8).value
         self.search_on_loss = self.declare_parameter('search_on_loss', False).value
+        self.bounded_recovery = self.declare_parameter('bounded_recovery', False).value
         self.use_uast = self.declare_parameter('use_uast', False).value
         self.mission = self.declare_parameter('mission', False).value
         self.search_bearing = radians(self.declare_parameter('search_bearing_deg', -80.0).value)
@@ -839,6 +840,24 @@ class TargetFollower(Node):
                 if -.10 <= sim_time - seen_at <= .38 and abs(bearing) >= .36:
                     gaze = self.image_heading_at(stamp, yaw) + bearing + (.15 if bearing > 0.0 else -.15)
             height = max(.48, min(1.12, aim.z - .20))
+            if self.bounded_recovery:
+                height = max(.85, min(1.48, aim.z + .22))
+        elif (self.bounded_recovery and self.last_target is not None
+              and (self.latest_trail_point is None or
+                   not -.1 <= sim_time-self.latest_trail_point[0] < SEARCH_TRAIL_AGE)):
+            # After the bounded active search, stop exploring stale positions.
+            # Continue observing in a limited arc, with no accumulating yaw.
+            self.set_phase('SEARCHING')
+            if self.exit_search is None:
+                self.exit_search = (sim_time, yaw)
+            started, bearing = self.exit_search
+            x, y = position.x, position.y
+            # At the end of a failed search the last observed location may
+            # already be behind the observer. Look back without chasing it.
+            dx, dy = self.last_target.x-position.x, self.last_target.y-position.y
+            if hypot(dx,dy) > .4:
+                bearing = atan2(dy,dx)
+            gaze = bearing + 1.12*sin(.72*(sim_time-started))
         else:
             image_hint = self.live_image_bearing(sim_time, yaw)
             if image_hint is not None and self.last_target is not None:
@@ -885,8 +904,8 @@ class TargetFollower(Node):
                         goal.pose.orientation.z, goal.pose.orientation.w = sin(bearing / 2), cos(bearing / 2)
                         self.uast_goal.publish(goal)
                         return
-                scan, received = self.lidar
-                if not self.current(scan.header.stamp, received, monotonic(), sim_now, .42):
+                scan, received = self.lidar or (None, 0.)
+                if scan is None or not self.current(scan.header.stamp, received, monotonic(), sim_now, .42):
                     scan = None
                 trail = [point for point in self.target_trail if 0 <= sim_time - point[0] <= SEARCH_TRAIL_AGE]
                 focus, preferred_heading = (None, None)

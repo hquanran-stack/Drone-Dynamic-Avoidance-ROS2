@@ -134,7 +134,7 @@ def launch_demo(context):
         package='ros_gz_sim', executable='create',
         arguments=[
             '-world', 'indoor_office', '-file', str(tools / target_model),
-            '-name', 'office_moving_target', '-x', '-3.27', '-y', '-3.16', '-z', target_height,
+            '-name', 'office_moving_target', '-x', '-2.60', '-y', '-3.16', '-z', target_height,
         ],
         output='screen',
     )

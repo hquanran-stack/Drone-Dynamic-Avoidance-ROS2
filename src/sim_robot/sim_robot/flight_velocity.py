@@ -22,7 +22,12 @@ from tf2_geometry_msgs import do_transform_point
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker
 
+from .attitude import angles, pursuit_limits
+from .gate_approach import approach
 from .cloud_adapter import OUT_DTYPE
+from .proximity import LocalAvoidance
+from .motion_cost import LOOKAHEAD, WIDTH
+from .vertical_avoidance import crossing_height, visible_height, approach_floor
 from .gate_clearance import ABOVE_BODY, BELOW_BODY, BRAKE_ACCELERATION, HALF_WIDTH, GateClearance, GateOpening
 from .sensor_mounts import mounts
 from .target_clearance import MEASUREMENT_MARGIN, MIN_CENTER_DISTANCE, allowed_closing_speed
@@ -67,6 +72,9 @@ class FlightVelocity(Node):
         self.landing_hover_height = None
         self.prediction = None
         self.horizontal_speed = 0.0
+        self.angular_speed = 0.
+        self.pose_history = deque(maxlen=24)
+        self.last_yaw_command = 0.
         self.previous_command = None
         self.tf = Buffer(node=self)
         self.tf_listener = TransformListener(self.tf, self)
@@ -75,6 +83,22 @@ class FlightVelocity(Node):
         self.clearance = GateClearance(sensor_offsets['camera_link'])
         self.lidar_offset = sensor_offsets['lidar_link']
         self.side_scan = None
+        self.guard = self.declare_parameter('proximity_guard', False).value
+        self.avoidance = LocalAvoidance()
+        self.guard_state = None
+        self.ceiling = self.declare_parameter('max_flight_height', 2.2).value if self.guard else 1.12
+        if not .85 <= self.ceiling <= 2.4:
+            raise ValueError('invalid Office flight height')
+        self.vertical_ranges = {}
+        self.view_limit = None
+        self.surfaces = deque(maxlen=72)
+        self.overflight = None
+        if self.guard:
+            for direction, topic in (('above', '/office_demo/overhead'), ('below', '/camera_down/depth_image')):
+                self.create_subscription(Image, topic, lambda m, k=direction: self.vertical_range(k,m),
+                                         qos_profile_sensor_data)
+        self.forecast = self.create_publisher(Marker, '/office_demo/predicted_obstacles', 2)
+        self.guard_status = self.create_publisher(String, '/office_demo/proximity', 5)
         self.images = deque(maxlen=5)
         self.last_gate_scan = None
         self.gate_candidate = None
@@ -149,6 +173,10 @@ class FlightVelocity(Node):
                 self.mark_takeoff(position)
             velocity = message.twist.twist.linear
             self.horizontal_speed = hypot(velocity.x, velocity.y)
+            self.angular_speed = message.twist.twist.angular.z
+            if self.pose_history and self.position[0] < self.pose_history[-1][0]:
+                self.pose_history.clear()
+            self.pose_history.append(self.position)
             if self.uast is not None:
                 stamp, pose = self.position
                 point = np.array((pose.position.x, pose.position.y, pose.position.z))
@@ -366,10 +394,78 @@ class FlightVelocity(Node):
         command.linear.x, command.linear.y = forward, lateral
         return False
 
+    def vertical_range(self, direction, message):
+        if message.encoding != '32FC1':
+            return
+        d = np.ndarray((message.height, message.width), dtype='>f4' if message.is_bigendian else '<f4',
+                       buffer=message.data, strides=(message.step,4))[::3,::3]
+        # +inf denotes free space to far clip. Invalid/near-clipped rays are blocked.
+        self.vertical_ranges[direction] = (Time.from_msg(message.header.stamp),
+                                            float(np.where(d > 0., d, 0.).min()))
+
+    def guard_height(self, now, cmd, altitude, target):
+        def distance(key):
+            entry = self.vertical_ranges.get(key)
+            return entry[1] if entry and self.sensor_current(now, entry[0]) else None
+        above, below = distance('above'), distance('below')
+        gate = self.uast_gate is not None or self.passage is not None
+        if gate:
+            self.overflight = None
+        elif self.overflight is not None:
+            stamp, height = self.overflight
+            if not 0 <= (now-stamp).nanoseconds <= 1_750_000_000:
+                self.overflight = None
+            elif above is not None and above > .38:
+                cmd.linear.z = max(cmd.linear.z, limit(2.0*(height-altitude), -.22, .78))
+        if target is not None and self.clearance.intrinsics:
+            position = self.position[1].position
+            distance_xy = hypot(position.x-target.x, position.y-target.y)
+            cap = visible_height(target.z, distance_xy, self.clearance.mount, self.clearance.intrinsics)
+            self.view_limit = (now, max(.90, cap))
+        if not gate and self.view_limit is not None:
+            seen, cap = self.view_limit
+            if 0 <= (now-seen).nanoseconds < 1_350_000_000:
+                cmd.linear.z = min(cmd.linear.z, max(-.32, 1.8*(cap-altitude)))
+        floor = approach_floor(self.surfaces, now.nanoseconds*1e-9,
+                               self.uast_state[1], self.uast_state[2], self.ceiling)
+        if floor > 0.:
+            # Gate alignment must not trigger descent into a recently seen object.
+            cmd.linear.z = max(cmd.linear.z, min(.67, 2.*(floor-altitude)))
+        if below is not None and below < .45:
+            cmd.linear.z = max(cmd.linear.z, min(.65, 2.4*(.45-below)))
+        elif below is None:
+            cmd.linear.z = max(cmd.linear.z, 0.)
+        if self.passage is not None:
+            _, opening, _, _, high = self.passage
+            distance_to_plane = float(opening.normal @ (opening.center-self.uast_state[1][:2]))
+            if distance_to_plane > .45 and (floor > high or below is None or below < .36):
+                cmd.linear.x = cmd.linear.y = 0.
+                self.report('HOLD: waiting for descent clearance before gate')
+        if above is None or above < .32:
+            cmd.linear.z = min(cmd.linear.z, 0.)
+        # Reserve braking room for the current climb rate.
+        rise = max(0., float(self.uast_state[2][2]))
+        cmd.linear.z = min(cmd.linear.z, 1.65*(self.ceiling-altitude-.30*rise))
+
     def observe_depth(self, message):
         self.clearance.update_depth(message)
         if self.uast and self.clearance.stamp == message.header.stamp:
             self.uast_depths.append((message.header.stamp, self.clearance.depth))
+            if (self.guard and self.position and self.mission_state in ('TRACKING','REACQUIRING')
+                    and self.uast_gate is None and self.passage is None):
+                pose = self.position[1]
+                result = crossing_height(self.clearance, self.clearance.rotation(pose.orientation),
+                                         pose.position.z, self.ceiling, with_center=True)
+                if result is not None:
+                    requested, center = result
+                    stamp = Time.from_msg(message.header.stamp)
+                    xy = center + [pose.position.x, pose.position.y]
+                    self.surfaces.append((stamp.nanoseconds*1e-9, xy, float(requested)))
+                    if self.overflight and 0 <= (stamp-self.overflight[0]).nanoseconds < 800_000_000:
+                        requested = max(requested, self.overflight[1])
+                    if not self.overflight or requested > self.overflight[1]+.15:
+                        self.get_logger().info(f'Overflight requested: {requested:.2f} m')
+                    self.overflight = (stamp, float(requested))
 
     def receive_uast_goal(self, goal):
         if goal.header.frame_id == 'odom':
@@ -419,14 +515,28 @@ class FlightVelocity(Node):
             if abs(intercept) > opening.half_width + .37:
                 continue
             low = max(.48, opening.bottom + BELOW_BODY + .035)
-            high = min(1.12, opening.top - ABOVE_BODY - .035)
+            high = min(self.ceiling, opening.top - ABOVE_BODY - .035)
             room = opening.half_width - HALF_WIDTH - .13
             if high - low < .035 or room <= .02:
+                return
+            if self.guard:
+                # A search point can move back across the frame after visual
+                # occlusion. Keep one verified center until the rear clears.
+                if room < .04 or distance > 2.75 or abs(side) > opening.half_width+.35:
+                    return
+                height = limit((low+high)/2., low+.01, high-.01)
+                self.passage = (now, opening, height, low, high)
+                self.gate_lane = 0.
+                self.uast_plan = self.overflight = None
+                self.gate_active_publisher.publish(Bool(data=True))
+                self.report(f'ALIGN: locked measured gate d={distance:.2f} side={side:.2f} '
+                            f'height={height:.2f} sim={now.nanoseconds*1e-9:.2f}')
                 return
             # Preserve an off-center line through the opening when it fits.
             lane = limit(intercept, -room, room)
             xy = opening.center + 1.45 * opening.normal + lane * opening.tangent
-            height = float(limit(pose.position.z, low + .013, high - .013))
+            entry_height = pose.position.z
+            height = float(limit(entry_height, low + .013, high - .013))
             self.uast_gate = UastGate(now, opening, np.array([*xy, height]), low, high)
             self.uast_plan = self.uast_last_frame = None
             self.gate_active_publisher.publish(Bool(data=True))
@@ -490,7 +600,18 @@ class FlightVelocity(Node):
         distance = hypot(*error[:2])
         tracking = self.mission_state in ('', 'TRACKING')
         maximum = self.uast_max_speed if tracking else min(1.75, self.uast_max_speed)
-        allowed = min(maximum, 1.45 * distance)
+        allowed = min(maximum, (1.75 if self.guard and tracking else 1.45)*distance)
+        if self.guard:
+            roll, pitch, _ = angles(pose.orientation)
+            edge = 0.
+            if self.targets and self.sensor_current(now, Time.from_msg(self.targets[-1].header.stamp)):
+                obs = self.targets[-1].point
+                # Camera half FOV tangents from the Office RGB-D intrinsics.
+                x = max(.10, obs.x-self.clearance.mount[0])
+                edge = max(abs(obs.y)/(.84*x), abs(obs.z-self.clearance.mount[2])/(.63*x))
+            cap, command.angular.z = pursuit_limits(
+                roll, pitch, self.angular_speed, self.horizontal_speed, command.angular.z, maximum, edge)
+            allowed = min(allowed, cap)
         allowed *= limit(1.0 - .55 * abs(yaw_error), .45, 1.0)
         if gate is not None:
             allowed = min(allowed, UAST_GATE_SPEED)
@@ -530,7 +651,7 @@ class FlightVelocity(Node):
                 vertical = .22 * climb + .78 * command.linear.z
                 altitude = pose.position.z
                 proposed.linear.z = float(limit(vertical, max(-.28, 1.4 * (.48 - altitude)),
-                                                min(.35, 1.4 * (1.12 - altitude))))
+                                                min(.35, 1.4 * (self.ceiling - altitude))))
                 obstruction = self.depth_status(now, proposed)
                 if obstruction and not self.try_slower_forward(now, proposed, obstruction):
                     continue
@@ -596,6 +717,51 @@ class FlightVelocity(Node):
     def observe_side_scan(self, message):
         if message.header.frame_id == 'lidar_link' and message.width and message.point_step == OUT_DTYPE.itemsize:
             self.side_scan = (Time.from_msg(message.header.stamp), message)
+            if self.guard and self.position is not None:
+                cloud = np.frombuffer(message.data, dtype=OUT_DTYPE)
+                hits = np.column_stack([cloud[k] for k in ('x', 'y', 'z')])
+                if self.uast_state is not None:
+                    stamp = self.side_scan[0]
+                    # Use the attitude at acquisition. A delayed yawing scan would
+                    # otherwise turn stationary edges into moving obstacles.
+                    sample, pose = min(self.pose_history, key=lambda p: abs((p[0]-stamp).nanoseconds))
+                    if abs((sample-stamp).nanoseconds) > 90_000_000:
+                        return
+                    pos = np.array([pose.position.x, pose.position.y, pose.position.z])
+                    self.avoidance.observe(stamp.nanoseconds*1e-9, hits, self.lidar_offset,
+                                           pos, self.clearance.rotation(pose.orientation))
+
+                    self.publish_forecast(self.side_scan[0])
+
+    def publish_forecast(self, stamp):
+        marker = Marker(ns='crossing', type=Marker.TRIANGLE_LIST)
+        marker.header.frame_id = 'odom'
+        marker.header.stamp = stamp.to_msg()
+        marker.pose.orientation.w = 1.
+        marker.scale.x = marker.scale.y = marker.scale.z = 1.
+        marker.color = ColorRGBA(r=1., g=.23, b=.04, a=.46)
+        marker.lifetime = Duration(seconds=.35).to_msg()
+        for center, motion in self.avoidance.moving:
+            direction = motion / np.linalg.norm(motion)
+            end = center + motion*LOOKAHEAD + direction*.52
+            side = WIDTH * np.array([-direction[1], direction[0]])
+            for pt in (center-side, end-side, end+side, center-side, end+side, center+side):
+                marker.points.append(Point(x=float(pt[0]), y=float(pt[1]), z=.10))
+        if not marker.points:
+            marker.action = Marker.DELETE
+        self.forecast.publish(marker)
+
+    def guard_command(self, now, cmd):
+        rotation = self.clearance.rotation(self.position[1].orientation)
+        yaw = atan2(rotation[1, 0], rotation[0, 0])
+        vx, vy, state = self.avoidance.select(
+            now.nanoseconds*1e-9, self.uast_state[1], self.uast_state[2],
+            (cmd.linear.x, cmd.linear.y), yaw, self.passage is not None or self.uast_gate is not None)
+        cmd.linear.x, cmd.linear.y = vx, vy
+        if state != self.guard_state:
+            self.guard_state = state
+            self.guard_status.publish(String(data=state))
+        return state
 
     def lateral_status(self, now, lateral):
         return self.directional_lidar_status(now, 0.0, lateral)
@@ -650,6 +816,8 @@ class FlightVelocity(Node):
                     last_time, last = previous
                     if ((frame_time - last_time).nanoseconds <= 550_000_000
                             and np.linalg.norm(opening.center - last.center) < 0.19
+                            and float(opening.normal @ last.normal) > .975
+                            and abs(opening.half_width-last.half_width) < .15
                             and abs(opening.bottom - last.bottom) < 0.10
                             and abs(opening.top - last.top) < 0.10):
                         self.gate_observation = (frame_time, opening)
@@ -684,7 +852,7 @@ class FlightVelocity(Node):
             return
 
         low = max(0.48, gate.bottom + BELOW_BODY)
-        high = min(1.12, gate.top - ABOVE_BODY)
+        high = min(self.ceiling, gate.top - ABOVE_BODY)
         if high - low < 0.035 or gate.half_width < HALF_WIDTH + 0.035:
             return 'gate opening cannot be confirmed to fit' if obstacle or self.uast else None
         off_center = abs(tangent @ (position - gate.center)) > 0.23
@@ -710,6 +878,32 @@ class FlightVelocity(Node):
         started, gate, height, low, high = self.passage
         position = np.array([pose.position.x, pose.position.y])
         ahead = gate.normal @ (position - gate.center)
+        if self.guard and self.uast_state is not None:
+            if (now-started).nanoseconds > 9_000_000_000 or ahead < -3.4:
+                self.end_passage('HOLD: measured gate expired')
+                return Twist()
+            velocity = self.uast_state[2]
+            side = float(gate.tangent @ (position-gate.center))
+            yaw = angles(pose.orientation)[2]
+            heading = atan2(gate.normal[1],gate.normal[0])-yaw
+            forward, lateral, vertical, turn = approach(
+                -float(ahead), side, pose.position.z, height, low, high, gate.half_width,
+                heading, float(gate.tangent @ velocity[:2]), float(velocity[2]), self.uast_max_speed)
+            cmd = Twist()
+            cmd.angular.z, cmd.linear.z = float(turn), float(vertical)
+            cmd.linear.x = float(forward*cos(heading)-lateral*sin(heading))
+            cmd.linear.y = float(forward*sin(heading)+lateral*cos(heading))
+            if cmd.linear.x < -.015 and self.directional_lidar_status(now,cmd.linear.x,cmd.linear.y):
+                cmd.linear.x = cmd.linear.y = 0.
+            if cmd.linear.x > .015:
+                obstruction = self.depth_status(now, cmd)
+                if obstruction and not self.try_slower_forward(now, cmd, obstruction):
+                    cmd.linear.x = 0.
+                    if obstruction != 'obstacle in flight corridor':
+                        cmd.linear.y = 0.
+            if abs(cmd.linear.y) > .02 and self.lateral_status(now,cmd.linear.y):
+                cmd.linear.y = 0.
+            return cmd
         if (now - started).nanoseconds > 23_000_000_000:
             self.end_passage('HOLD: gate passage timed out')
             return Twist()
@@ -777,7 +971,12 @@ class FlightVelocity(Node):
         _, gate, _, _, _ = self.passage
         position = np.array([pose.position.x, pose.position.y])
         if gate.normal @ (position - gate.center) > 0.58:
-            self.end_passage('PASSED: gate clearance verified')
+            suffix = ''
+            if self.guard:
+                elapsed = (now-self.passage[0]).nanoseconds*1e-9
+                side = float(gate.tangent @ (position-gate.center))
+                suffix = f' in {elapsed:.2f}s exit side={side:.2f} sim={now.nanoseconds*1e-9:.2f}'
+            self.end_passage('PASSED: gate clearance verified'+suffix)
             if self.follow_z and self.mission_state in ('', 'TRACKING', 'REACQUIRING'):
                 self.gate_exit_at = now
 
@@ -871,7 +1070,7 @@ class FlightVelocity(Node):
             if uast_active and altitude >= .43 and self.passage is None and has_uast_goal:
                 self.update_gate(now)
                 self.update_uast_gate(now, pose, goal, target)
-                cmd = self.uast_tracking(now, pose)
+                cmd = self.uast_tracking(now, pose) if self.passage is None else Twist()
                 owner = 'UAST_TRAJECTORY' if cmd.linear.x > .02 else 'UAST_VIEW_SEARCH' if (
                     abs(cmd.angular.z) > .04) else 'UAST_HOLD'
                 if self.uast_gate is not None:
@@ -949,8 +1148,23 @@ class FlightVelocity(Node):
         # to Gazebo's inertial controller so it can apply braking immediately.
         if cmd.linear.x > max(0.0, last_speed):
             requested_speed = cmd.linear.x
-            cmd.linear.x = min(requested_speed, max(0.0, last_speed) + 1.35 * dt)
+            cmd.linear.x = min(requested_speed, max(0.0, last_speed) + 3.0 * dt)
             cmd.linear.y *= cmd.linear.x / requested_speed
+        if self.guard and self.uast_state is not None and altitude >= .43 and -SIM_CLOCK_LAG_NS <= (now - stamp).nanoseconds <= 400_000_000:
+            if self.mission_state == 'SEARCHING' and self.follow_z:
+                # A stale gate plan must not keep translating during a yaw scan.
+                cmd.linear.x = cmd.linear.y = cmd.linear.z = 0.
+                self.uast_plan = None
+                if self.uast_gate is not None:
+                    self.clear_uast_gate('HOLD: visual fix expired')
+                if self.passage is not None:
+                    self.end_passage('HOLD: visual fix expired')
+            # Bound angular acceleration separately. Never slew-limit braking.
+            step = 7.0*dt
+            cmd.angular.z = limit(cmd.angular.z, self.last_yaw_command-step, self.last_yaw_command+step)
+            self.guard_command(now, cmd)
+            self.guard_height(now, cmd, altitude, observed_target)
+        self.last_yaw_command = cmd.angular.z
         self.previous_command = (now, cmd.linear.x)
         self.publisher.publish(cmd)
 
