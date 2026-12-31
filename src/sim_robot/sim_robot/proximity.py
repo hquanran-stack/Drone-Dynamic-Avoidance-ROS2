@@ -8,8 +8,8 @@ import numpy as np
 
 from .motion_cost import clusters, movers, front_cost
 
-RADIUS = .38  # projected tracker body including corners, tilt and a safety margin
-BUFFER = .20
+RADIUS = .42  # projected tracker body including corners, tilt and a safety margin
+BUFFER = .28
 MAX_AGE = .32
 ANGLES = np.arange(16) * np.pi/8
 UNIT = np.stack((np.cos(ANGLES), np.sin(ANGLES)), axis=1)
@@ -140,7 +140,7 @@ class LocalAvoidance:
         required = np.minimum(BUFFER, max(.0, nearest-RADIUS-.02)+.24*TIMES)
         violation = np.maximum(0., required-gaps)
         cost = 45*violation.max(axis=1) + 16*violation.sum(axis=1)
-        cost += 2.8*np.maximum(0., .28-gaps).sum(axis=1)
+        cost += 3.2*np.maximum(0., .36-gaps).sum(axis=1)
         cost += 1.3*np.linalg.norm(choices-wish, axis=1)
         if self.last is not None:
             cost += .28*np.linalg.norm(choices-self.last, axis=1)

@@ -20,7 +20,10 @@ from sim_robot.sensor_mounts import downward_camera_offset, mounts
 
 WINDOW_NAME = 'FAST-LIVO2 Office | RGB-D Target Range'
 TOOLS_DIR = Path(__file__).resolve().parent
-DEFAULT_DRONE_WEIGHTS = TOOLS_DIR / 'office-drone-yolo.onnx'
+DEFAULT_MIN_CONFIDENCE = 0.50
+DEFAULT_DRONE_WEIGHTS = TOOLS_DIR / 'office-drone-v3.onnx'
+if not DEFAULT_DRONE_WEIGHTS.is_file():
+    DEFAULT_DRONE_WEIGHTS = TOOLS_DIR / 'office-drone-yolo.onnx'
 
 
 class DroneDetector:
@@ -114,11 +117,13 @@ class ColorDroneDetector:
 
 class TargetRange(Node):
     def __init__(self, *, render=True, target='box', vehicle='rover',
-                 drone_weights=DEFAULT_DRONE_WEIGHTS, downward=False, reliable_rgbd=False, uast_mask=False):
+                 drone_weights=DEFAULT_DRONE_WEIGHTS, downward=False, reliable_rgbd=False, uast_mask=False,
+                 min_confidence=DEFAULT_MIN_CONFIDENCE):
         super().__init__('office_target_range_down' if downward else 'office_target_range')
         self.render = render
         self.target = target
         self.downward = downward
+        self.min_confidence = float(min_confidence)
         self.camera_offset = downward_camera_offset() if downward else mounts(vehicle)['camera_link']
         if target == 'drone':
             try:
@@ -137,6 +142,7 @@ class TargetRange(Node):
         self.pending = OrderedDict()
         self.intrinsics = None
         self.display_frame = None
+        self.save_frames = None
         self.gate_status = ''
         self.mission_state = ''
         camera = '/camera_down' if downward else '/camera'
@@ -206,17 +212,42 @@ class TargetRange(Node):
         margin_y = box_h // 10 if box_h < 20 else box_h // 8
         rx0, ry0 = x0 + margin_x, y0 + margin_y
         rx1, ry1 = max(rx0 + 1, x1 - margin_x), max(ry0 + 1, y1 - margin_y)
-        hsv = cv2.cvtColor(frame[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2HSV)
-        red = cv2.inRange(hsv, (0, 120, 55), (11, 255, 255))
-        red |= cv2.inRange(hsv, (170, 120, 55), (179, 255, 255))
         tile = depth[ry0:ry1, rx0:rx1]
-        yy, xx = self.valid_depth_pixels(red.astype(bool), tile)
+        if isinstance(self.detector, ColorDroneDetector):
+            hsv = cv2.cvtColor(frame[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2HSV)
+            red = cv2.inRange(hsv, (0, 120, 55), (11, 255, 255))
+            red |= cv2.inRange(hsv, (170, 120, 55), (179, 255, 255))
+            mask = red.astype(bool)
+        else:
+            # Reject background that would imply a target wider than the
+            # simulated vehicle, allowing for rotors, perspective and box jitter.
+            fx, fy = self.intrinsics[:2]
+            mask = tile < min(1.15 * fx / box_w, 1.15 * fy / box_h)
+        yy, xx = self.valid_depth_pixels(mask, tile)
         min_pixels = 4 if box_w * box_h < 900 else 8
         min_inliers = 3 if box_w * box_h < 900 else 6
         if len(yy) < min_pixels:
             return None
         depths = tile[yy, xx]
-        inliers = np.abs(depths - np.median(depths)) < 0.16
+        if isinstance(self.detector, ColorDroneDetector):
+            reference = np.median(depths)
+        else:
+            # The fuselage is near the centre, while gaps between the rotors
+            # often expose more background pixels than vehicle pixels.
+            central = ((np.abs(xx + .5 - tile.shape[1] / 2) <= .15 * box_w) &
+                       (np.abs(yy + .5 - tile.shape[0] / 2) <= .20 * box_h))
+            samples = depths[central]
+            if len(samples) < min_inliers:
+                return None
+            # Pick the dominant 24 cm depth interval before refining with the
+            # median. A narrow foreground occluder should not set the range.
+            bins = np.floor(samples / .08).astype(int)
+            support = np.convolve(np.bincount(bins), [1, 1, 1], mode='full')
+            peak = int(support.argmax())
+            if support[peak] < max(min_inliers, .35 * len(samples)):
+                return None
+            reference = np.median(samples[(bins >= peak - 2) & (bins <= peak)])
+        inliers = np.abs(depths - reference) < 0.16
         if np.count_nonzero(inliers) < min_inliers:
             return None
         xx, yy = xx[inliers] + rx0, yy[inliers] + ry0
@@ -244,16 +275,25 @@ class TargetRange(Node):
         if self.target == 'drone':
             observation = None
             message, secondary = self.detector_label + '   |   NO FIX', 'Waiting for a drone in the RGB image'
-            detection = self.detector.detect(frame)
-            distance = self.drone_depth(frame, depth_map, detection[0]) if detection else None
-            if detection and isinstance(self.detector, ColorDroneDetector):
+            raw = self.detector.detect(frame)
+            distance = self.drone_depth(frame, depth_map, raw[0]) if raw else None
+            confirmed = raw
+            if raw and isinstance(self.detector, ColorDroneDetector):
                 stamp = color.header.stamp.sec + 1e-9*color.header.stamp.nanosec
-                if not self.detector.confirm(detection[0], distance, self.intrinsics, stamp):
-                    detection = None
+                if not self.detector.confirm(raw[0], distance, self.intrinsics, stamp):
+                    confirmed = None
+            low_confidence = (confirmed[1] if confirmed is not None
+                              and confirmed[1] < self.min_confidence else None)
+            detection = None if low_confidence is not None else confirmed
+            if low_confidence is not None:
+                # Below the threshold the box is ignored completely: no
+                # position, mask or bearing hint.  A weak false positive must
+                # not pull the camera or the tracker away from the target.
+                message = f'{self.detector_label} {low_confidence:.0%}   |   LOW CONFIDENCE — ignored'
             if self.image_target is not None:
                 hint = Vector3Stamped(header=color.header)
-                if detection is not None:
-                    (left, top, right, bottom), confidence = detection
+                if confirmed is not None and confirmed[1] >= self.min_confidence:
+                    (left, top, right, bottom), confidence = confirmed
                     fx, fy, cx, cy = self.intrinsics
                     hint.vector.x = math.atan2(cx - (left + right) / 2, fx)
                     hint.vector.y = math.atan2(cy - (top + bottom) / 2, fy)
@@ -314,11 +354,17 @@ class TargetRange(Node):
             cv2.rectangle(frame, (14, height - 48), (298, height - 14), (23, 31, 47), -1)
             cv2.putText(frame, self.mission_state, (25, height - 24), cv2.FONT_HERSHEY_SIMPLEX, .61,
                         (165, 212, 255), 2, cv2.LINE_AA)
+        if self.save_frames:
+            stamp = color.header.stamp
+            path = self.save_frames / f'{stamp.sec:06d}_{stamp.nanosec:09d}.jpg'
+            if not cv2.imwrite(str(path), frame):
+                raise OSError(path)
         self.display_frame = frame
 
 
 def main():
     parser = argparse.ArgumentParser(description='Measure the Office target from synchronized RGB-D images.')
+    parser.add_argument('--save-frames', type=Path)
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--target', choices=('box', 'drone'), default='box')
     parser.add_argument('--vehicle', choices=('drone', 'rover'), default='rover')
@@ -327,12 +373,19 @@ def main():
     parser.add_argument('--downward', action='store_true', help='Observe touchdown with the downward RGB-D camera.')
     parser.add_argument('--reliable-rgbd', action='store_true',
                         help='Request reliable RGB-D delivery from the Gazebo bridge.')
+    parser.add_argument('--min-confidence', type=float, default=DEFAULT_MIN_CONFIDENCE,
+                        help='Ignore target boxes below this confidence for measurements/masks.')
     args, ros_args = parser.parse_known_args(sys.argv[1:])
     cv2.setNumThreads(1)
     rclpy.init(args=ros_args)
     node = TargetRange(render=not args.headless, target=args.target, vehicle=args.vehicle,
                        drone_weights=args.drone_weights, downward=args.downward,
-                       reliable_rgbd=args.reliable_rgbd, uast_mask=args.uast_mask)
+                       reliable_rgbd=args.reliable_rgbd, uast_mask=args.uast_mask,
+                       min_confidence=args.min_confidence)
+    if args.save_frames:
+        args.save_frames.mkdir(parents=True, exist_ok=False)
+        node.save_frames = args.save_frames
+        node.render = True
     if args.headless:
         try:
             rclpy.spin(node)
@@ -366,7 +419,7 @@ def main():
         if not rclpy.ok():
             app.quit()
             return
-        node.render = window.isVisible()
+        node.render = window.isVisible() or node.save_frames is not None
         for _ in range(3):
             rclpy.spin_once(node, timeout_sec=0)
         frame = node.display_frame

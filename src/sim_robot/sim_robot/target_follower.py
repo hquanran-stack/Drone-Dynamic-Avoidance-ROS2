@@ -42,6 +42,7 @@ SEARCH_SCAN_TIME = 5.0
 PREDICTION_BRIDGE_AGE = 0.55
 HOME_APPROACH_RADIUS = 1.30
 IMAGE_EXIT_EDGE = .50
+MIN_IMAGE_CONFIDENCE = .50
 EXIT_SEARCH_WINDOW = .50
 
 
@@ -153,7 +154,7 @@ class TargetFollower(Node):
             self.image_bearings.clear()
             self.image_blank_since = self.exit_search = None
         self.image_last_stamp = stamp
-        if message.vector.z > 0.0:
+        if message.vector.z >= MIN_IMAGE_CONFIDENCE:
             self.image_bearings.append((message.header.stamp, stamp, message.vector.x, message.vector.z))
             self.image_blank_since = None
         elif self.image_blank_since is None:
@@ -171,7 +172,7 @@ class TargetFollower(Node):
         if not self.image_bearings:
             return None
         stamp, seen_at, bearing, confidence = self.image_bearings[-1]
-        if confidence < .66 or not -.10 <= sim_time - seen_at <= .35:
+        if confidence < MIN_IMAGE_CONFIDENCE or not -.10 <= sim_time - seen_at <= .35:
             return None
         if self.image_blank_since is not None and sim_time - seen_at > .18:
             return None
@@ -610,7 +611,12 @@ class TargetFollower(Node):
             can_follow = self.update_mission(pose, observation, below, in_view, now, sim_now * 1e-9)
         predicted = None
         if self.search_on_loss and self.landing_requested_at is None:
-            estimate = self.target_motion_estimate.estimate(sim_now * 1e-9, lead=TRACKING_LEAD if in_view else 0.32)
+            # Keep the constant-velocity assumption alive for a few seconds
+            # after loss so the tracker chases where the target is going
+            # instead of parking and scanning near the last sighting.
+            estimate = self.target_motion_estimate.estimate(
+                sim_now * 1e-9, lead=TRACKING_LEAD if in_view else 0.32,
+                max_age=.95 if in_view else 6.0)
             if estimate is not None:
                 predicted = Point(x=float(estimate[0]), y=float(estimate[1]), z=float(estimate[2]))
         if not in_view and predicted is not None:
@@ -796,6 +802,33 @@ class TargetFollower(Node):
                     break
         return best_point, best_heading
 
+    def trail_chase_goal(self, position, predicted, sim_time):
+        """Next point along the target's recent path, plus the predicted tail.
+
+        Following the target's own trail around a pillar or wall corner keeps
+        the tracker on the traversable side of the obstacle; a straight line
+        to the extrapolated target often cuts through that obstacle and leaves
+        the local planner stalled.
+        """
+        trail = [point for point in self.target_trail if 0.0 <= sim_time - point[0] <= 6.0]
+        if predicted is None or not trail:
+            return predicted
+        points = [(x, y) for _, x, y in trail]
+        if hypot(predicted.x - points[-1][0], predicted.y - points[-1][1]) > .35:
+            points.append((predicted.x, predicted.y))
+        nearest = min(range(len(points)), key=lambda i: hypot(
+            points[i][0] - position.x, points[i][1] - position.y))
+        goal = points[-1]
+        distance = 0.0
+        previous = points[nearest]
+        for point in points[nearest + 1:]:
+            distance += hypot(point[0] - previous[0], point[1] - previous[1])
+            previous = point
+            if distance >= 1.20:
+                goal = point
+                break
+        return Point(x=float(goal[0]), y=float(goal[1]), z=float(predicted.z))
+
     def corridor_response(self, future, stamp, x, y):
         handle = future.result()
         if handle.accepted:
@@ -836,8 +869,9 @@ class TargetFollower(Node):
                 position, x, y, gaze, hold_until_path=False, max_gaze_offset=.58)
             gaze = guided_gaze
             if self.image_bearings and self.image_blank_since is None:
-                stamp, seen_at, bearing, _ = self.image_bearings[-1]
-                if -.10 <= sim_time - seen_at <= .38 and abs(bearing) >= .36:
+                stamp, seen_at, bearing, confidence = self.image_bearings[-1]
+                if (confidence >= MIN_IMAGE_CONFIDENCE
+                        and -.10 <= sim_time - seen_at <= .38 and abs(bearing) >= .36):
                     gaze = self.image_heading_at(stamp, yaw) + bearing + (.15 if bearing > 0.0 else -.15)
             height = max(.48, min(1.12, aim.z - .20))
             if self.bounded_recovery:
@@ -860,21 +894,47 @@ class TargetFollower(Node):
             gaze = bearing + 1.12*sin(.72*(sim_time-started))
         else:
             image_hint = self.live_image_bearing(sim_time, yaw)
-            if image_hint is not None and self.last_target is not None:
+            if image_hint is not None:
                 self.uast_search.reset()
                 self.exit_search = None
                 self.set_phase('REACQUIRING')
                 target_yaw, bearing = image_hint
                 gaze = target_yaw + (.12 if bearing > .30 else -.12 if bearing < -.30 else 0.0)
-                chase_dist = max(self.follow_distance + .80,
-                                 min(4.5, hypot(self.last_target.x - position.x, self.last_target.y - position.y)))
+                if self.last_target is not None:
+                    chase_dist = max(self.follow_distance + .80,
+                                     min(4.5, hypot(self.last_target.x - position.x,
+                                                    self.last_target.y - position.y)))
+                    height = max(.48, min(1.12, self.last_target.z - .20))
+                    if self.bounded_recovery:
+                        height = max(.85, min(1.48, self.last_target.z + .22))
+                else:
+                    # First weak sighting: turn and close in instead of staying
+                    # on the pad scanning away from the target.
+                    chase_dist = self.follow_distance + 1.6
+                    height = 1.48 if self.bounded_recovery else 1.12
                 advance = max(0.0, chase_dist - self.follow_distance)
                 x = position.x + advance * cos(target_yaw)
                 y = position.y + advance * sin(target_yaw)
                 x, y, gaze = self.guide_uast(
                     position, x, y, gaze, hold_until_path=False, max_gaze_offset=.58)
-                height = max(.48, min(1.12, self.last_target.z - .20))
             else:
+                if predicted is not None and self.last_target is not None:
+                    # Lost visually but the target is still moving: keep flying
+                    # along its trail toward the extrapolated position and keep
+                    # looking there.  The local scan is only a fallback once the
+                    # prediction expires.
+                    self.set_phase('REACQUIRING')
+                    self.exit_search = None
+                    chase = self.trail_chase_goal(position, predicted, sim_time)
+                    heading = atan2(predicted.y - position.y, predicted.x - position.x)
+                    gx, gy = chase.x, chase.y
+                    gx, gy, gaze = self.guide_uast(
+                        position, gx, gy, heading, hold_until_path=False, max_gaze_offset=.58)
+                    height = max(.85, min(1.48, predicted.z + .22))
+                    goal.pose.position = Point(x=gx, y=gy, z=height)
+                    goal.pose.orientation.z, goal.pose.orientation.w = sin(gaze / 2), cos(gaze / 2)
+                    self.uast_goal.publish(goal)
+                    return
                 if self.last_target is None:
                     if self.home is None:
                         self.home = (position.x, position.y, yaw)

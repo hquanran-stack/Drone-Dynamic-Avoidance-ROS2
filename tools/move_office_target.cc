@@ -42,48 +42,102 @@ constexpr std::array<Waypoint, 11> office_route{{
     {51.0, 6.75, 1.25},
 }};
 
-// A closed route through the east gates and the west alcove practice gate.
-constexpr double flight_time_scale = 1.20;
-constexpr std::array<Waypoint, 38> flight_route{{
-    {0.0, -2.60, -3.16, 0.96},
-    {2.0, -2.03, -2.77, 1.13},
-    {4.9, -1.53, -0.93, 1.32},
-    {6.9, -0.74, 0.11, 1.25},
-    {11.0, 2.18, -0.12, 1.18},
-    {14.8, 3.38, -1.53, 1.06},
-    {18.5, 5.78, -1.19, 0.94},
-    {20.3, 6.78, -0.98, 0.95},
-    {22.5, 6.93, 0.65, 1.32},
-    {24.5, 6.43, 2.04, 1.12},
-    {26.4, 6.19, 3.34, 0.87},
-    {28.0, 5.99, 4.00, 1.24},
-    {32.5, 2.91, 3.96, 1.10},
-    {34.6, 2.02, 3.22, 0.85},
-    {37.3, 1.78, 1.49, 1.31},
-    {39.7, 2.14, -0.06, 1.09},
-    {41.6, 1.03, -0.12, 1.22},
-    {44.1, -0.61, -0.10, 1.17},
-    {46.4, -1.13, 1.25, 1.26},
-    {48.7, -1.09, 2.70, 0.90},
-    {50.5, -1.35, 3.83, 1.20},
-    {53.4, -3.24, 3.57, 1.08},
-    {55.4, -4.47, 3.19, 1.15},
-    {57.65, -5.94, 3.21, 1.03},
-    {59.2, -6.94, 3.43, 0.88},
-    {60.05, -7.12, 3.96, 1.24},
-    {61.0, -6.51, 4.05, 1.25},
-    {62.63, -5.70, 3.37, 1.17},
-    {64.73, -4.33, 3.21, 1.10},
-    {66.45, -3.22, 3.08, 0.82},
-    {68.3, -3.14, 1.88, 1.16},
-    {70.65, -3.03, 0.34, 0.97},
-    {73.55, -2.68, -1.54, 1.17},
-    {74.72, -2.67, -2.28, 1.25},
-    {76.82, -3.62, -3.48, 0.80},
-    {79.12, -5.15, -3.57, 1.02},
-    {80.92, -4.30, -3.95, 1.14},
-    {82.62, -2.60, -3.16, 0.96},
+// Closed low-altitude loop: west loop around pillar_west and the practice
+// low gate, then through the central doorway / east round gate, around
+// pillar_east and back through the north tall gate and doorway.  The waypoints
+// are 0.45 m samples of a smooth line/arc path (minimum turn radius about
+// 1.1 m).  The target is a 1.5 m/s^2 multicopter with no obstacle avoidance,
+// so the route time schedule slows it in the tight turns (about 0.93 m/s)
+// and lets it run on the straights (about 1.45 m/s): with the default pace
+// 1.10 the mean speed is about 1.27 m/s.  That keeps the target clear of
+// walls, pillars, gate frames and the moving pedestrians; a constant-speed
+// schedule made it swing wide into the north wall.  Vertical waypoints stay at
+// 1.60 m, above the moving boxes and below the low gate beams.
+constexpr double flight_time_scale = 1.65;
+constexpr std::array<Waypoint, 80> flight_route{{
+    {  0.00, -2.20, -0.30, 1.60},
+    {  0.66, -2.64, -0.22, 1.60},
+    {  1.35, -3.02,  0.02, 1.60},
+    {  2.05, -3.29,  0.37, 1.60},
+    {  2.75, -3.41,  0.80, 1.60},
+    {  3.41, -3.42,  1.25, 1.60},
+    {  4.04, -3.42,  1.70, 1.60},
+    {  4.63, -3.42,  2.15, 1.60},
+    {  5.24, -3.42,  2.60, 1.60},
+    {  5.88, -3.38,  3.05, 1.60},
+    {  6.57, -3.18,  3.45, 1.60},
+    {  7.33, -2.84,  3.74, 1.60},
+    {  8.16, -2.41,  3.87, 1.60},
+    {  9.03, -1.97,  3.83, 1.60},
+    {  9.89, -1.57,  3.62, 1.60},
+    { 10.68, -1.29,  3.28, 1.60},
+    { 11.41, -1.16,  2.85, 1.60},
+    { 12.08, -1.16,  2.40, 1.60},
+    { 12.72, -1.16,  1.95, 1.60},
+    { 13.33, -1.16,  1.50, 1.60},
+    { 13.95, -1.16,  1.05, 1.60},
+    { 14.60, -1.05,  0.61, 1.60},
+    { 15.28, -0.78,  0.25, 1.60},
+    { 15.95, -0.40,  0.02, 1.60},
+    { 16.62,  0.04, -0.06, 1.60},
+    { 17.27,  0.48, -0.17, 1.60},
+    { 17.93,  0.92, -0.24, 1.60},
+    { 18.58,  1.32, -0.44, 1.60},
+    { 19.26,  1.62, -0.77, 1.60},
+    { 19.94,  1.78, -1.19, 1.60},
+    { 20.64,  1.80, -1.64, 1.60},
+    { 21.34,  1.80, -2.09, 1.60},
+    { 22.03,  1.90, -2.53, 1.60},
+    { 22.73,  2.13, -2.91, 1.60},
+    { 23.47,  2.48, -3.20, 1.60},
+    { 24.24,  2.89, -3.37, 1.60},
+    { 25.02,  3.34, -3.39, 1.60},
+    { 25.76,  3.77, -3.28, 1.60},
+    { 26.44,  4.14, -3.02, 1.60},
+    { 27.08,  4.44, -2.69, 1.60},
+    { 27.70,  4.74, -2.35, 1.60},
+    { 28.28,  5.04, -2.02, 1.60},
+    { 28.84,  5.35, -1.69, 1.60},
+    { 29.41,  5.65, -1.36, 1.60},
+    { 29.97,  5.96, -1.04, 1.60},
+    { 30.53,  6.28, -0.72, 1.60},
+    { 31.10,  6.59, -0.39, 1.60},
+    { 31.69,  6.86, -0.03, 1.60},
+    { 32.30,  7.07,  0.37, 1.60},
+    { 32.90,  7.17,  0.81, 1.60},
+    { 33.51,  7.16,  1.25, 1.60},
+    { 34.12,  7.06,  1.69, 1.60},
+    { 34.71,  6.91,  2.12, 1.60},
+    { 35.29,  6.71,  2.52, 1.60},
+    { 35.85,  6.45,  2.89, 1.60},
+    { 36.42,  6.13,  3.21, 1.60},
+    { 36.99,  5.78,  3.49, 1.60},
+    { 37.56,  5.39,  3.71, 1.60},
+    { 38.14,  4.96,  3.84, 1.60},
+    { 38.73,  4.51,  3.90, 1.60},
+    { 39.33,  4.06,  3.89, 1.60},
+    { 39.93,  3.62,  3.80, 1.60},
+    { 40.54,  3.21,  3.62, 1.60},
+    { 41.14,  2.85,  3.35, 1.60},
+    { 41.74,  2.55,  3.02, 1.60},
+    { 42.32,  2.30,  2.65, 1.60},
+    { 42.90,  2.08,  2.26, 1.60},
+    { 43.46,  1.85,  1.87, 1.60},
+    { 44.04,  1.60,  1.51, 1.60},
+    { 44.64,  1.52,  1.07, 1.60},
+    { 45.28,  1.33,  0.66, 1.60},
+    { 45.93,  1.03,  0.33, 1.60},
+    { 46.59,  0.65,  0.09, 1.60},
+    { 47.23,  0.22, -0.03, 1.60},
+    { 47.85, -0.23, -0.07, 1.60},
+    { 48.44, -0.67, -0.14, 1.60},
+    { 49.02, -1.11, -0.24, 1.60},
+    { 49.59, -1.56, -0.30, 1.60},
+    { 50.19, -2.00, -0.31, 1.60},
+    { 50.46, -2.20, -0.30, 1.60},
 }};
+
+
 
 // The extended route branches into the annex after rounding the east pillar,
 // then rejoins the original route before the return through the central door.
@@ -135,20 +189,13 @@ double smoothstep(double fraction) {
 bool clear_of_gate(const Waypoint& point) {
   // Reserve room on both sides for the returning craft to turn around the
   // grounded target. The partition openings and the freestanding gates are offset.
-  constexpr std::array<std::array<double, 2>, 7> openings{{
-      {0.0, -0.12}, {0.98, -0.12}, {4.45, -1.24}, {-5.20, 3.20},
-      {8.0, 1.43}, {8.72, 1.43}, {12.15, 2.28},
+  constexpr std::array<std::array<double, 2>, 8> openings{{
+      {0.0, -0.05}, {0.98, -0.12}, {3.95, -3.18}, {-3.42, 2.00},
+      {5.20, 3.65}, {8.0, 1.43}, {8.72, 1.43}, {12.15, 2.28},
   }};
   return std::none_of(openings.begin(), openings.end(), [&](const auto& opening) {
     return std::abs(point.x - opening[0]) < 1.65 && std::abs(point.y - opening[1]) < 1.45;
   });
-}
-
-double waypoint_rate(const Waypoint* p, double Waypoint::*axis) {
-  const double before = (p->*axis - (p - 1)->*axis) / (p->elapsed - (p - 1)->elapsed);
-  const double after = ((p + 1)->*axis - p->*axis) / ((p + 1)->elapsed - p->elapsed);
-  // Keep the curve inside the range of its adjacent waypoints, including at a hold.
-  return before * after > 0.0 ? 2.0 * before * after / (before + after) : 0.0;
 }
 
 template <std::size_t N>
@@ -163,11 +210,29 @@ Waypoint route_position(const std::array<Waypoint, N>& route, double elapsed, bo
   const double duration = next->elapsed - start->elapsed;
   const double t = (elapsed - start->elapsed) / duration;
   const double eased = smoothstep(t);
+  // A closed loop reuses the end point as the start point.  Blend its end
+  // tangent with the first segment so the reference does not stop (and the
+  // target does not overshoot) at the loop closure.
+  const bool closed = N > 3
+      && std::abs(route.front().x - route.back().x) < 1e-9
+      && std::abs(route.front().y - route.back().y) < 1e-9;
+  const auto slope = [&](const Waypoint& a, const Waypoint& b, double Waypoint::*axis) {
+    return (b.*axis - a.*axis) / (b.elapsed - a.elapsed);
+  };
+  const auto rate_at = [&](std::size_t i, double Waypoint::*axis) {
+    const double before = i == 0
+        ? (closed ? slope(route[N - 2], route[N - 1], axis) : 0.0)
+        : slope(route[i - 1], route[i], axis);
+    const double after = i + 1 == N
+        ? (closed ? slope(route[0], route[1], axis) : 0.0)
+        : slope(route[i], route[i + 1], axis);
+    return before * after > 0.0 ? 2.0 * before * after / (before + after) : 0.0;
+  };
   const auto interpolate = [&](double Waypoint::*axis) {
     const double base = (*start).*axis + eased * ((*next).*axis - (*start).*axis);
     if (!blend) return base;
-    const double outgoing = start == route.begin() ? 0.0 : waypoint_rate(start, axis);
-    const double incoming = next + 1 == route.end() ? 0.0 : waypoint_rate(next, axis);
+    const double outgoing = rate_at(static_cast<std::size_t>(start - route.begin()), axis);
+    const double incoming = rate_at(static_cast<std::size_t>(next - route.begin()), axis);
     return base + duration * t * (1 - t) * ((1 - t) * outgoing - t * incoming);
   };
   return {elapsed, interpolate(&Waypoint::x), interpolate(&Waypoint::y), interpolate(&Waypoint::z)};
@@ -188,8 +253,8 @@ int main(int argc, char **argv) {
       (target_kind != "box" && target_kind != "drone") ||
       (height_profile != "level" && height_profile != "variable") ||
       (motion_mode != "continuous" && motion_mode != "mission") ||
-      (scale_end && *scale_end != '\0') || !std::isfinite(pace) || pace < 0.5 || pace > 1.5) {
-    std::cerr << "Usage: move_office_target [office|extended|simple] [box|drone] [level|variable] [continuous|mission] [speed-scale 0.5–1.5]\n";
+      (scale_end && *scale_end != '\0') || !std::isfinite(pace) || pace < 0.5 || pace > 2.5) {
+    std::cerr << "Usage: move_office_target [office|extended|simple] [box|drone] [level|variable] [continuous|mission] [speed-scale 0.5–2.5]\n";
     return 2;
   }
   const bool vary_altitude = target_kind == "drone" && height_profile == "variable";
@@ -275,7 +340,10 @@ int main(int argc, char **argv) {
     if (now >= 0.0 && now - previous >= 0.065) {
       if (start < 0.0) start = now;
       previous = now;
-      const double startup_delay = vary_altitude && route != "simple" ? 4.0 : 0.0;
+      // Let the tracker take off and close in before the loop starts; without
+      // this the target is 4-5 m ahead on the first corner and the tracker
+      // cuts inside the pillar loop, losing line of sight.
+      const double startup_delay = vary_altitude && route != "simple" ? 9.0 : 0.0;
       if (motion_started < 0.0 && motion_enabled.load() && now - start >= startup_delay) {
         motion_started = now;
       }
@@ -314,17 +382,20 @@ int main(int argc, char **argv) {
       const double ffz = (after.z - before.z) / span;
       ignition::msgs::Twist cmd;
       if (have_pose) {
-        double vx = ffx + 1.2 * (target.x - ax);
-        double vy = ffy + 1.2 * (target.y - ay);
+        // The target is a 1.5 m/s^2 multicopter: a moderate position gain
+        // keeps it close to the loop at the ~1.1 m radius turns without
+        // overshooting the speed changes of the turn schedule.
+        double vx = ffx + 2.0 * (target.x - ax);
+        double vy = ffy + 2.0 * (target.y - ay);
         const double horizontal = std::hypot(vx, vy);
-        if (horizontal > 1.2) {
-          vx *= 1.2 / horizontal;
-          vy *= 1.2 / horizontal;
+        if (horizontal > 2.6) {
+          vx *= 2.6 / horizontal;
+          vy *= 2.6 / horizontal;
         }
-        double vz = std::clamp(ffz + 1.5 * (target.z - az), -0.5, 0.5);
+        double vz = std::clamp(ffz + 1.5 * (target.z - az), -1.3, 1.3);
         double yaw_goal = ayaw;
         if (std::hypot(ffx, ffy) > 0.10) yaw_goal = std::atan2(ffy, ffx);
-        const double wz = std::clamp(1.8 * std::atan2(std::sin(yaw_goal - ayaw), std::cos(yaw_goal - ayaw)), -1.5, 1.5);
+        const double wz = std::clamp(2.2 * std::atan2(std::sin(yaw_goal - ayaw), std::cos(yaw_goal - ayaw)), -3.0, 3.0);
         const double c = std::cos(ayaw), s = std::sin(ayaw);
         cmd.mutable_linear()->set_x(c * vx + s * vy);
         cmd.mutable_linear()->set_y(-s * vx + c * vy);

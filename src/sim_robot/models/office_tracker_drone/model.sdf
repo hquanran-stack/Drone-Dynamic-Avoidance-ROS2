@@ -22,39 +22,143 @@
       </collision>
       <visual name="body_shell">
         <pose>0 0 0 0 0 0</pose>
-        <geometry>
-          <box>
-            <size>0.32 0.22 0.13</size>
-          </box>
-        </geometry>
-        <material>
-          <ambient>0.20 0.43 0.83 1</ambient>
-          <diffuse>0.20 0.43 0.83 1</diffuse>
-        </material>
+        <geometry><mesh><uri>model://office_surfaces/meshes/drone-shell.stl</uri><scale>.9 .86 1.00</scale></mesh></geometry>
+        <material><ambient>.88 .93 .97 1</ambient><diffuse>.88 .93 .97 1</diffuse></material>
       </visual>
       <visual name="navy_top">
-        <pose>0 0 0.074 0 0 0</pose>
-        <geometry>
-          <box>
-            <size>0.25 0.18 0.025</size>
-          </box>
-        </geometry>
-        <material>
-          <ambient>0.10 0.17 0.29 1</ambient>
-          <diffuse>0.10 0.17 0.29 1</diffuse>
-        </material>
+        <pose>-.012 0 .051 0 0 0</pose>
+        <geometry><mesh><uri>model://office_surfaces/meshes/drone-shell.stl</uri><scale>.65 .58 .49</scale></mesh></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
       </visual>
       <visual name="nose_mark">
-        <pose>0.163 0 0.015 0 0 0</pose>
-        <geometry>
-          <box>
-            <size>0.009 0.1 0.036</size>
-          </box>
-        </geometry>
-        <material>
-          <ambient>0.97 0.65 0.24 1</ambient>
-          <diffuse>0.97 0.65 0.24 1</diffuse>
-        </material>
+        <pose>.161 0 -.012 0 0 0</pose>
+        <geometry><box><size>.012 .076 .009</size></box></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse><emissive>.01 .68 .76 1</emissive></material>
+      </visual>
+      <visual name="tail_light">
+        <pose>-.17 0 .002 0 0 0</pose>
+        <geometry><box><size>.011 .072 .012</size></box></geometry>
+        <material><ambient>1 .45 .06 1</ambient><diffuse>1 .45 .06 1</diffuse><emissive>1 .45 .06 1</emissive></material>
+      </visual>
+      <visual name="deck_plinth">
+        <pose>0 0 .078 0 0 0</pose>
+        <geometry><cylinder><radius>0.054</radius><length>0.017</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="deck_band">
+        <pose>0 0 .088 0 0 0</pose>
+        <geometry><cylinder><radius>0.046</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse><emissive>.01 .68 .76 1</emissive></material>
+      </visual>
+      <visual name="guard_0">
+        <pose>0.17 0.17 .06 0 0 0</pose>
+        <geometry><mesh><uri>model://office_surfaces/meshes/drone-rotor-guard.stl</uri><scale>.854 .854 .82</scale></mesh></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="motor_0">
+        <pose>0.17 0.17 .013 0 0 0</pose>
+        <geometry><cylinder><radius>0.027</radius><length>0.034</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="motor_band_0">
+        <pose>0.17 0.17 .029 0 0 0</pose>
+        <geometry><cylinder><radius>0.0275</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="guard_mount_0">
+        <pose>0.12495 0.12495 .033 0 0 0</pose>
+        <geometry><cylinder><radius>0.007</radius><length>0.054</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="guard_1">
+        <pose>-0.17 -0.17 .06 0 0 0</pose>
+        <geometry><mesh><uri>model://office_surfaces/meshes/drone-rotor-guard.stl</uri><scale>.854 .854 .82</scale></mesh></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="motor_1">
+        <pose>-0.17 -0.17 .013 0 0 0</pose>
+        <geometry><cylinder><radius>0.027</radius><length>0.034</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="motor_band_1">
+        <pose>-0.17 -0.17 .029 0 0 0</pose>
+        <geometry><cylinder><radius>0.0275</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="guard_mount_1">
+        <pose>-0.12495 -0.12495 .033 0 0 0</pose>
+        <geometry><cylinder><radius>0.007</radius><length>0.054</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="guard_2">
+        <pose>0.17 -0.17 .06 0 0 0</pose>
+        <geometry><mesh><uri>model://office_surfaces/meshes/drone-rotor-guard.stl</uri><scale>.854 .854 .82</scale></mesh></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="motor_2">
+        <pose>0.17 -0.17 .013 0 0 0</pose>
+        <geometry><cylinder><radius>0.027</radius><length>0.034</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="motor_band_2">
+        <pose>0.17 -0.17 .029 0 0 0</pose>
+        <geometry><cylinder><radius>0.0275</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="guard_mount_2">
+        <pose>0.12495 -0.12495 .033 0 0 0</pose>
+        <geometry><cylinder><radius>0.007</radius><length>0.054</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="guard_3">
+        <pose>-0.17 0.17 .06 0 0 0</pose>
+        <geometry><mesh><uri>model://office_surfaces/meshes/drone-rotor-guard.stl</uri><scale>.854 .854 .82</scale></mesh></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="motor_3">
+        <pose>-0.17 0.17 .013 0 0 0</pose>
+        <geometry><cylinder><radius>0.027</radius><length>0.034</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="motor_band_3">
+        <pose>-0.17 0.17 .029 0 0 0</pose>
+        <geometry><cylinder><radius>0.0275</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="guard_mount_3">
+        <pose>-0.12495 0.12495 .033 0 0 0</pose>
+        <geometry><cylinder><radius>0.007</radius><length>0.054</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="strut_0_0">
+        <pose>0.083 0.085 -.051 0 0 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.076</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="strut_0_1">
+        <pose>-0.083 0.085 -.051 0 0 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.076</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="side_strip_0">
+        <pose>0 0.11220000000000001 .004 0 0 0</pose>
+        <geometry><box><size>.094 .009 .013</size></box></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
+      </visual>
+      <visual name="strut_1_0">
+        <pose>0.083 -0.085 -.051 0 0 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.076</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="strut_1_1">
+        <pose>-0.083 -0.085 -.051 0 0 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.076</length></cylinder></geometry>
+        <material><ambient>.045 .10 .17 1</ambient><diffuse>.045 .10 .17 1</diffuse></material>
+      </visual>
+      <visual name="side_strip_1">
+        <pose>0 -0.11220000000000001 .004 0 0 0</pose>
+        <geometry><box><size>.094 .009 .013</size></box></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
       </visual>
       <visual name="arm_0">
         <pose>0 0 0.009 0 0 0.785398</pose>
@@ -64,8 +168,8 @@
           </box>
         </geometry>
         <material>
-          <ambient>0.18 0.23 0.31 1</ambient>
-          <diffuse>0.18 0.23 0.31 1</diffuse>
+          <ambient>.045 .10 .17 1</ambient>
+          <diffuse>.045 .10 .17 1</diffuse>
         </material>
       </visual>
       <visual name="arm_1">
@@ -76,8 +180,8 @@
           </box>
         </geometry>
         <material>
-          <ambient>0.18 0.23 0.31 1</ambient>
-          <diffuse>0.18 0.23 0.31 1</diffuse>
+          <ambient>.045 .10 .17 1</ambient>
+          <diffuse>.045 .10 .17 1</diffuse>
         </material>
       </visual>
       <collision name="skid_collision_0">
@@ -233,17 +337,20 @@
           <iyz>0</iyz>
         </inertia>
       </inertial>
-      <visual name="v">
-        <geometry>
-          <cylinder>
-            <radius>0.05</radius>
-            <length>0.07</length>
-          </cylinder>
-        </geometry>
-        <material>
-          <ambient>0.3 0.3 0.3 1</ambient>
-          <diffuse>0.3 0.3 0.3 1</diffuse>
-        </material>
+      <visual name="lidar_window">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry><cylinder><radius>0.05</radius><length>0.07</length></cylinder></geometry>
+        <material><ambient>.025 .04 .065 1</ambient><diffuse>.025 .04 .065 1</diffuse></material>
+      </visual>
+      <visual name="lidar_cap">
+        <pose>0 0 .032 0 0 0</pose>
+        <geometry><cylinder><radius>0.0505</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>.88 .93 .97 1</ambient><diffuse>.88 .93 .97 1</diffuse></material>
+      </visual>
+      <visual name="lidar_trim">
+        <pose>0 0 -.027 0 0 0</pose>
+        <geometry><cylinder><radius>0.0505</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>.01 .68 .76 1</ambient><diffuse>.01 .68 .76 1</diffuse></material>
       </visual>
       <visual name="deck_mount">
         <pose>0 0 -0.042 0 0 0</pose>
@@ -356,8 +463,8 @@
           </cylinder>
         </geometry>
         <material>
-          <ambient>0.32 0.46 0.68 1</ambient>
-          <diffuse>0.32 0.46 0.68 1</diffuse>
+          <ambient>.025 .04 .065 1</ambient>
+          <diffuse>.025 .04 .065 1</diffuse>
         </material>
       </visual>
       <visual name="blade">
@@ -427,8 +534,8 @@
           </cylinder>
         </geometry>
         <material>
-          <ambient>0.32 0.46 0.68 1</ambient>
-          <diffuse>0.32 0.46 0.68 1</diffuse>
+          <ambient>.025 .04 .065 1</ambient>
+          <diffuse>.025 .04 .065 1</diffuse>
         </material>
       </visual>
       <visual name="blade">
@@ -498,8 +605,8 @@
           </cylinder>
         </geometry>
         <material>
-          <ambient>0.32 0.46 0.68 1</ambient>
-          <diffuse>0.32 0.46 0.68 1</diffuse>
+          <ambient>.025 .04 .065 1</ambient>
+          <diffuse>.025 .04 .065 1</diffuse>
         </material>
       </visual>
       <visual name="blade">
@@ -569,8 +676,8 @@
           </cylinder>
         </geometry>
         <material>
-          <ambient>0.32 0.46 0.68 1</ambient>
-          <diffuse>0.32 0.46 0.68 1</diffuse>
+          <ambient>.025 .04 .065 1</ambient>
+          <diffuse>.025 .04 .065 1</diffuse>
         </material>
       </visual>
       <visual name="blade">

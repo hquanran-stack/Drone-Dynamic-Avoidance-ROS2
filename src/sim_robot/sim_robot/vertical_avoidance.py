@@ -56,10 +56,13 @@ def approach_floor(history, now, position, velocity, ceiling):
     floor = 0.
     for stamp, center, height in history:
         age = now-stamp
-        # Only a surface at or below the airframe can be a floor.  A stale
-        # obstacle top above the drone was previously kept for up to 2.6 s and
-        # injected a climb command while the gate wanted to descend.
-        if not 0 <= age < 2.6 or position[2] < height - .06:
+        # Only protect a drone that is already above the surface top with body
+        # clearance.  A drone passing through a gate opening below the top is
+        # left alone, while one descending toward the top (including a target
+        # recovery descent over a gate beam) is held at the overflight height.
+        # A stale obstacle top above the drone was previously kept for up to
+        # 2.6 s and injected a climb command while the gate wanted to descend.
+        if not 0 <= age < 2.6 or position[2] < height - .34:
             continue
         # Reserve the displacement until the downward sensor sees the surface.
         delta = center-position[:2]
@@ -68,3 +71,13 @@ def approach_floor(history, now, position, velocity, ceiling):
         if min(delta@delta,ahead@ahead) < radius**2:
             floor = max(floor,height)
     return min(floor,ceiling)
+
+
+def recovery_descent(age, altitude, last_target_z, below):
+    """Return a temporary descent request only while the down range is clear."""
+    if not .4 <= age <= 8.0 or below is None or not np.isfinite(below) or below <= .65:
+        return None
+    excess = altitude - max(.90, last_target_z + .18)
+    if excess <= .08:
+        return None
+    return -min(.48, .9 * excess, .75 * (below - .65))

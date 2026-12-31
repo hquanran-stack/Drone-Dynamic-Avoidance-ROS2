@@ -11,10 +11,55 @@ from sim_robot.attitude import pursuit_limits
 from sim_robot.motion_cost import front_cost
 from sim_robot.proximity import LocalAvoidance
 from sim_robot.target_follower import TargetFollower
+from sim_robot.target_prediction import TargetPrediction
 from sim_robot.vertical_avoidance import crossing_height, visible_height, approach_floor
 
 
 class DynamicFollowTest(unittest.TestCase):
+    def test_low_confidence_image_hint_is_ignored(self):
+        from builtin_interfaces.msg import Time as TimeMsg
+        from sim_robot.target_follower import MIN_IMAGE_CONFIDENCE
+
+        def hint(sec, bearing, confidence):
+            return SimpleNamespace(
+                header=SimpleNamespace(stamp=TimeMsg(sec=sec, nanosec=0)),
+                vector=SimpleNamespace(x=bearing, y=0.0, z=confidence))
+
+        node = SimpleNamespace(image_bearings=[], image_last_stamp=None,
+                               image_blank_since=None, exit_search=None)
+        TargetFollower.observe_image_target(
+            node, hint(10, .40, MIN_IMAGE_CONFIDENCE - .01))
+        self.assertEqual(node.image_bearings, [])
+        self.assertEqual(node.image_blank_since, 10.0)
+        self.assertIsNone(TargetFollower.live_image_bearing(node, 10.05, 0.0))
+        TargetFollower.observe_image_target(
+            node, hint(11, .40, MIN_IMAGE_CONFIDENCE))
+        self.assertEqual(len(node.image_bearings), 1)
+        self.assertIsNone(node.image_blank_since)
+
+    def test_trail_chase_goal_follows_target_path_around_obstacle(self):
+        fake = SimpleNamespace(target_trail=[
+            (1.0, 0.0, 0.0), (1.5, 1.0, 0.0), (2.0, 1.0, 1.0), (2.5, 1.0, 2.0)])
+        predicted = Point(x=1.0, y=3.0, z=1.5)
+        goal = TargetFollower.trail_chase_goal(
+            fake, SimpleNamespace(x=0.0, y=0.0), predicted, 2.6)
+        self.assertAlmostEqual(goal.x, 1.0)
+        self.assertAlmostEqual(goal.y, 1.0)
+        self.assertIsNone(TargetFollower.trail_chase_goal(
+            fake, SimpleNamespace(x=0.0, y=0.0), None, 2.6))
+
+    def test_prediction_extrapolates_through_a_loss(self):
+        predictor = TargetPrediction()
+        for step in range(4):
+            predictor.observe(10.0 + .1 * step, Point(x=1.0 + .13 * step, y=2.0, z=1.5))
+        self.assertAlmostEqual(
+            predictor.estimate(10.5, lead=.2, max_age=.95)[0],
+            1.0 + .13 * 3 + .4 * (.13 / .1))
+        self.assertIsNone(predictor.estimate(12.0, max_age=.95))
+        extended = predictor.estimate(12.0, lead=.2, max_age=3.0)
+        self.assertIsNotNone(extended)
+        self.assertGreater(extended[0], 2.0)
+
     def test_gate_descent_with_moving_obstacle_below(self):
         seen = [(21.4,np.array([2.8,-.9]),2.12)]
         here = np.array([2.1,-.7,2.07])
@@ -113,10 +158,12 @@ class DynamicFollowTest(unittest.TestCase):
         self.assertGreater(crossing_height(camera,np.eye(3),1.,2.2),1.3)
 
     def test_floor_memory_above_drone_is_ignored(self):
-        seen = [(21.4, np.array([2.8, -.9]), 2.13)]
-        here = np.array([2.1, -.7, 2.05])
+        # A 2.0 m-top gate requires a 2.46 m overflight; a drone inside the
+        # opening below the top must not be pushed up by that memory.
+        seen = [(21.4, np.array([2.8, -.9]), 2.46)]
+        here = np.array([2.1, -.7, 1.70])
         velocity = np.array([.7, 0., 0.])
-        self.assertEqual(approach_floor(seen, 22.7, here, velocity, 2.2), 0.)
+        self.assertEqual(approach_floor(seen, 22.7, here, velocity, 4.0), 0.)
 
     def test_crossing_height_tolerates_sparse_depth_slab(self):
         depth = np.full((90, 90), np.inf)

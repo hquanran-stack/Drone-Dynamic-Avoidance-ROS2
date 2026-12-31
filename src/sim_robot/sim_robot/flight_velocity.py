@@ -27,7 +27,7 @@ from .gate_approach import approach
 from .cloud_adapter import OUT_DTYPE
 from .proximity import LocalAvoidance
 from .motion_cost import LOOKAHEAD, WIDTH
-from .vertical_avoidance import crossing_height, visible_height, approach_floor
+from .vertical_avoidance import crossing_height, visible_height, approach_floor, recovery_descent
 from .gate_clearance import ABOVE_BODY, BELOW_BODY, BRAKE_ACCELERATION, HALF_WIDTH, GateClearance, GateOpening
 from .sensor_mounts import mounts
 from .target_clearance import MEASUREMENT_MARGIN, MIN_CENTER_DISTANCE, allowed_closing_speed
@@ -60,8 +60,8 @@ class FlightVelocity(Node):
         self.hover_height = self.height
         self.follow_z = self.declare_parameter('follow_z', False).value
         self.uast_max_speed = self.declare_parameter('uast_max_speed', 2.05).value
-        if not 0.8 <= self.uast_max_speed <= 2.6:
-            raise ValueError('uast_max_speed must be between 0.8 and 2.6 m/s')
+        if not 0.8 <= self.uast_max_speed <= 3.5:
+            raise ValueError('uast_max_speed must be between 0.8 and 3.5 m/s')
         self.position = None
         self.navigation = None
         self.targets = deque(maxlen=6)
@@ -98,6 +98,8 @@ class FlightVelocity(Node):
             raise ValueError('invalid Office flight height')
         self.vertical_ranges = {}
         self.view_limit = None
+        self.last_visual_height = None
+        self.last_3d_hold = None
         self.surfaces = deque(maxlen=72)
         self.overflight = None
         if self.guard:
@@ -111,6 +113,11 @@ class FlightVelocity(Node):
         self.gate_candidate = None
         self.gate_observation = None
         self.passage = None
+        # Low-gate passage locking is optional: the generic 3D corridor guard
+        # and measured upper-beam safety band handle gate frames without
+        # depending on gate recognition.  The old passage controller could
+        # stall in front of a low gate while the target flew away.
+        self.gate_passage = self.declare_parameter('gate_passage', False).value
         self.gate_center_recovery = False
         self.gate_lane = 0.0
         self.gate_exit_at = None
@@ -415,7 +422,44 @@ class FlightVelocity(Node):
             entry = self.vertical_ranges.get(key)
             return entry[1] if entry and self.sensor_current(now, entry[0]) else None
         above, below = distance('above'), distance('below')
+        # Generic 3D obstacle guard.  Stop horizontal motion when any measured
+        # point (other than the tracked target) enters the swept body box.
+        # Vertical target-follow / avoidance then climbs or descends clear;
+        # no gate recognition is required for an upper beam, table, or wall.
         gate = self.uast_gate is not None or self.passage is not None
+        low_clear = False
+        if (self.position is not None and self.clearance.stamp is not None
+                and self.sensor_current(now, Time.from_msg(self.clearance.stamp))):
+            target_body = None
+            if target is not None:
+                pose = self.position[1]
+                rotation = self.clearance.rotation(pose.orientation)
+                origin = np.array((pose.position.x, pose.position.y, pose.position.z))
+                target_body = rotation.T @ (np.array((target.x, target.y, target.z)) - origin)
+            speed = max(hypot(cmd.linear.x, cmd.linear.y), self.horizontal_speed)
+            ahead = max(.72, .43 + .30 * speed + speed * speed / (2 * BRAKE_ACCELERATION)) + .20
+            obstacle = self.clearance.corridor_obstacle(ahead, target_body)
+            if obstacle is not None and cmd.linear.x > .02:
+                cmd.linear.x = cmd.linear.y = 0.0
+                if (self.last_3d_hold is None
+                        or (now - self.last_3d_hold).nanoseconds > 500_000_000):
+                    self.last_3d_hold = now
+                    self.get_logger().info(
+                        f'HOLD: 3D obstacle in corridor at {obstacle[0]:.2f} m'
+                    )
+            # Pedestrian heads and table edges sit below the horizontal lidar
+            # band and below the body box.  They must not stop overflight, but
+            # the drone must not descend onto them either: hold/raise altitude
+            # when a low point appears ahead.  Gate descent is left to the
+            # measured-opening controller.
+            low = None if gate else self.clearance.corridor_obstacle(
+                ahead, target_body, below_margin=.45)
+            if low is not None and low[1] < -BELOW_BODY - .05:
+                if cmd.linear.z < 0.0:
+                    cmd.linear.z = 0.0
+                if low[0] < 1.2:
+                    cmd.linear.z = max(cmd.linear.z, .35)
+                    low_clear = True
         if gate:
             self.overflight = None
         elif self.overflight is not None:
@@ -429,10 +473,20 @@ class FlightVelocity(Node):
             distance_xy = hypot(position.x-target.x, position.y-target.y)
             cap = visible_height(target.z, distance_xy, self.clearance.mount, self.clearance.intrinsics)
             self.view_limit = (now, max(.90, cap))
-        if not gate and self.view_limit is not None:
+        if not gate and not low_clear and self.view_limit is not None:
             seen, cap = self.view_limit
             if 0 <= (now-seen).nanoseconds < 1_350_000_000:
                 cmd.linear.z = min(cmd.linear.z, max(-.32, 1.8*(cap-altitude)))
+        # Recover the vertical field of view after passing above the target.
+        # Gate, overflight and the range/obstacle constraints take priority.
+        # A lost target below the camera is a stronger signal than a stale
+        # overflight preference; gates and down-clearance still take priority.
+        if (self.mission_state == 'REACQUIRING' and self.last_visual_height
+                and not gate and not low_clear):
+            seen, target_z = self.last_visual_height
+            descent = recovery_descent((now-seen).nanoseconds*1e-9, altitude, target_z, below)
+            if descent is not None:
+                cmd.linear.z = descent
         floor = approach_floor(self.surfaces, now.nanoseconds*1e-9,
                                self.uast_state[1], self.uast_state[2], self.ceiling)
         if floor > 0.:
@@ -513,6 +567,8 @@ class FlightVelocity(Node):
             self.uast_masks.append((message.header.stamp, mask))
 
     def update_uast_gate(self, now, pose, goal, target):
+        if not self.gate_passage:
+            return
         position = np.array((pose.position.x, pose.position.y))
         if self.uast_gate is not None:
             opening = self.uast_gate.opening
@@ -638,7 +694,9 @@ class FlightVelocity(Node):
         command.linear.z = limit(1.45 * error[2], -.28, .35)
         distance = hypot(*error[:2])
         tracking = self.mission_state in ('', 'TRACKING')
-        maximum = self.uast_max_speed if tracking else min(1.75, self.uast_max_speed)
+        # A lost target is still moving at ~1.3 m/s; allow a faster chase so
+        # reacquisition closes the gap instead of falling further behind.
+        maximum = self.uast_max_speed if tracking else min(2.2, self.uast_max_speed)
         allowed = min(maximum, (1.75 if self.guard and tracking else 1.45)*distance)
         if self.guard:
             roll, pitch, _ = angles(pose.orientation)
@@ -1095,6 +1153,8 @@ class FlightVelocity(Node):
         if -SIM_CLOCK_LAG_NS <= (now - stamp).nanoseconds <= 400_000_000:
             returning = self.mission_state in ('RETURNING', 'HOME', 'RETURN_BLOCKED')
             observed_at, observed_target = self.observed_position(now, self.targets) if self.follow_z else (None, None)
+            if observed_target is not None:
+                self.last_visual_height = (observed_at, observed_target.z)
             landing = self.remember_landing_site(now, observed_target)
             target = observed_target if not returning else None
             if returning:

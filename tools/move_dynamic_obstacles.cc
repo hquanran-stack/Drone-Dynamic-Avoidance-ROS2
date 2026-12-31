@@ -74,6 +74,16 @@ int main(int argc, char** argv) {
     return 2;
   }
 
+  // One leg is 1, a complete round trip is 2. For controlled trials,
+  // lock phase to simulation time zero regardless of driver startup latency.
+  const char* phase_env = std::getenv("DYNAMIC_PHASE");
+  const double phase = phase_env ? std::strtod(phase_env, &end) : 0.0;
+  if (phase_env && (end == phase_env || *end != '\0' ||
+                    !std::isfinite(phase) || phase < 0.0 || phase > 2.0)) {
+    std::cerr << "DYNAMIC_PHASE must be in [0, 2] (one round trip)\n";
+    return 2;
+  }
+
   std::mutex pose_mtx;
   std::unordered_map<std::string, CurPose> cur_poses;
   std::atomic<double> sim_time{-1.0};
@@ -128,7 +138,9 @@ int main(int argc, char** argv) {
   double previous = -1.0;
   const bool block_mode = mode == "block";
   std::cout << "move_dynamic_obstacles (physics VelocityControl) started: mode=" << mode
-            << ", speed_scale=" << speed_scale << ", count=" << kObstacles.size() << "\n";
+            << ", speed_scale=" << speed_scale << ", count=" << kObstacles.size()
+            << ", phase=" << phase << ", epoch=" << (phase_env ? "sim_zero" : "first_clock")
+            << std::endl;
 
   while (running) {
     const double now = sim_time.load();
@@ -139,7 +151,7 @@ int main(int argc, char** argv) {
     if (now >= 0.0 && (previous < 0.0 || now - previous >= 0.04)) {
       if (start < 0.0) start = now;
       previous = now;
-      const double elapsed = now - start;
+      const double elapsed = phase_env ? now : now - start;
 
       std::unordered_map<std::string, CurPose> snap;
       {
@@ -166,7 +178,7 @@ int main(int argc, char** argv) {
           const double dy = obs.y1 - obs.y0;
           const double dist = std::hypot(dx, dy);
           const double leg_time = dist / std::max(0.05, obs.speed * speed_scale);
-          const double p = std::fmod(obs.phase0 + elapsed / leg_time, 2.0);
+          const double p = std::fmod(obs.phase0 + phase + elapsed / leg_time, 2.0);
           const bool forward = p < 1.0;
           const double u = forward ? p : (2.0 - p);
           const double s = smoothstep(u);

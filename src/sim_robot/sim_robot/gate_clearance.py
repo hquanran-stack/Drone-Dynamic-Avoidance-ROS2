@@ -108,6 +108,36 @@ class GateClearance:
             return 'obstacle in flight corridor'
         return None
 
+    def corridor_obstacle(self, ahead, target_body=None, below_margin=0.0):
+        """Nearest non-target depth point inside the swept 3D body box.
+
+        Unlike :meth:`check`, this inspects every measured point between the
+        camera and the stopping distance, including points above or below the
+        optical axis.  It is therefore a generic upper/lower obstacle guard:
+        gate beams, table edges, walls and pedestrians are all treated alike.
+        """
+        if self.depth is None or self.rays is None:
+            return None
+        finite = np.isfinite(self.depth) & (self.depth >= 0.15)
+        rows, cols = np.nonzero(finite)
+        if len(rows) < 4:
+            return None
+        d = self.depth[rows, cols]
+        x = d + self.mount[0]
+        y = self.mount[1] + self.rays[0][0, cols] * d
+        z = self.mount[2] + self.rays[1][rows, 0] * d
+        inside = (
+            (x > 0.05) & (x <= ahead)
+            & (np.abs(y) <= HALF_WIDTH + .03)
+            & (z >= -BELOW_BODY - .04 - below_margin) & (z <= ABOVE_BODY + .04)
+        )
+        if target_body is not None:
+            delta = np.column_stack((x, y, z)) - np.asarray(target_body)
+            inside &= np.einsum('ij,ij->i', delta, delta) > .55**2
+        if np.count_nonzero(inside) < 4:
+            return None
+        return (float(x[inside].min()), float(z[inside].min()), float(z[inside].max()))
+
     @staticmethod
     def rotation(q):
         x, y, z, w = q.x, q.y, q.z, q.w

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <model name="office_fpv_gate_round">
+    <static>true</static>
+    <link name="frame">
+      <collision name="ring_collision"><pose>0 0 0 0 0 0</pose><geometry><mesh><uri>model://office_fpv_gate_round/meshes/ring.stl</uri></mesh></geometry></collision>
+      <visual name="ring"><pose>0 0 0 0 0 0</pose><geometry><mesh><uri>model://office_fpv_gate_round/meshes/ring.stl</uri></mesh></geometry>
+        <material><ambient>0.97 0.59 0.17 1</ambient><diffuse>0.97 0.59 0.17 1</diffuse></material></visual>
+      <collision name="stem_collision"><pose>0 0 0.290 0 0 0</pose><geometry><cylinder><radius>0.055</radius><length>0.580</length></cylinder></geometry></collision>
+      <visual name="stem"><pose>0 0 0.290 0 0 0</pose><geometry><cylinder><radius>0.055</radius><length>0.580</length></cylinder></geometry>
+        <material><ambient>0.17 0.24 0.36 1</ambient><diffuse>0.17 0.24 0.36 1</diffuse></material></visual>
+      <collision name="base_collision"><pose>0 0 0.025 0 0 0</pose><geometry><box><size>0.42 0.42 0.05</size></box></geometry></collision>
+      <visual name="base"><pose>0 0 0.025 0 0 0</pose><geometry><box><size>0.42 0.42 0.05</size></box></geometry>
+        <material><ambient>0.17 0.24 0.36 1</ambient><diffuse>0.17 0.24 0.36 1</diffuse></material></visual>
+    </link>
+  </model>
+</sdf>

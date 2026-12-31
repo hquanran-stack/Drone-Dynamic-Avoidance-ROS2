@@ -1,0 +1,2224 @@
+{
+  "generated": "2026-12-31T11:44:09",
+  "tags": {
+    "baseline": {
+      "aggregate": {
+        "tag": "baseline",
+        "runs": 12,
+        "contact_free_runs": 7,
+        "target_contact_free_runs": 4,
+        "tracker_dynamic_contacts": 4,
+        "tracker_dynamic_contact_events": [
+          {
+            "phase": 0.5,
+            "speed": 0.6,
+            "time": 22.276,
+            "craft": "tracker",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_tracker_drone::base_link::body",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 1.5,
+            "speed": 1.1,
+            "time": 4.381,
+            "craft": "tracker",
+            "other": "dyn_box_west",
+            "pair": [
+              "office_tracker_drone::base_link::body",
+              "dyn_box_west::link::c"
+            ]
+          },
+          {
+            "phase": 1.5,
+            "speed": 1.1,
+            "time": 10.122,
+            "craft": "tracker",
+            "other": "dyn_ped_west",
+            "pair": [
+              "office_tracker_drone::base_link::body",
+              "dyn_ped_west::link::c"
+            ]
+          },
+          {
+            "phase": 1.0,
+            "speed": 1.1,
+            "time": 22.368,
+            "craft": "tracker",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_tracker_drone::base_link::body",
+              "dyn_ped_east::link::c"
+            ]
+          }
+        ],
+        "tracker_gate_contacts": 2,
+        "tracker_gate_contact_events": [
+          {
+            "phase": 0.5,
+            "speed": 0.85,
+            "time": 33.111,
+            "craft": "tracker",
+            "other": "fpv_gate_annex_entry",
+            "pair": [
+              "office_tracker_drone::base_link::body",
+              "fpv_gate_annex_entry::frame::upper_beam_collision"
+            ]
+          },
+          {
+            "phase": 1.5,
+            "speed": 0.6,
+            "time": 33.427,
+            "craft": "tracker",
+            "other": "fpv_gate_annex_entry",
+            "pair": [
+              "office_tracker_drone::base_link::body",
+              "fpv_gate_annex_entry::frame::upper_beam_collision"
+            ]
+          }
+        ],
+        "worst_min_dynamic_gap_m": -0.119,
+        "worst_run": {
+          "name": "p1.5_s1.1_r1",
+          "phase": 1.5,
+          "speed": 1.1,
+          "sim_s": 10.129,
+          "obstacle": "dyn_ped_west",
+          "guard": "CLEAR"
+        },
+        "mean_run_min_dynamic_gap_m": 0.021,
+        "median_run_min_dynamic_gap_m": 0.027,
+        "target_dynamic_contacts": 13,
+        "target_dynamic_contact_events": [
+          {
+            "phase": 0.5,
+            "speed": 0.6,
+            "time": 23.799,
+            "craft": "target",
+            "other": "dyn_box_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_box_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.5,
+            "speed": 0.85,
+            "time": 18.353,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.5,
+            "speed": 0.85,
+            "time": 18.631,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.5,
+            "speed": 0.85,
+            "time": 19.519,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.5,
+            "speed": 1.1,
+            "time": 16.939,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.5,
+            "speed": 1.1,
+            "time": 17.316,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.0,
+            "speed": 0.6,
+            "time": 23.807,
+            "craft": "target",
+            "other": "dyn_box_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_box_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.0,
+            "speed": 1.1,
+            "time": 18.144,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 0.0,
+            "speed": 1.1,
+            "time": 19.124,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 1.5,
+            "speed": 0.6,
+            "time": 17.375,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 1.0,
+            "speed": 0.6,
+            "time": 17.449,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 1.0,
+            "speed": 0.85,
+            "time": 17.051,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          },
+          {
+            "phase": 1.0,
+            "speed": 0.85,
+            "time": 17.365,
+            "craft": "target",
+            "other": "dyn_ped_east",
+            "pair": [
+              "office_moving_target::body::body_collision",
+              "dyn_ped_east::link::c"
+            ]
+          }
+        ],
+        "worst_min_target_gap_m": -0.121,
+        "worst_target_run": {
+          "name": "p0_s1.1_r1",
+          "phase": 0.0,
+          "speed": 1.1,
+          "sim_s": 19.125,
+          "obstacle": "dyn_ped_east"
+        },
+        "mean_tracking_ratio": 0.8747,
+        "min_tracking_ratio": 0.6052,
+        "mean_tracking_ratio_moving": 0.8789,
+        "mean_range_m": 2.472,
+        "mean_speed_mps": 0.677,
+        "mean_range_moving_m": 2.441,
+        "mean_speed_moving_mps": 0.673,
+        "mean_target_speed_mps": 0.621,
+        "mean_moving_target_speed_mps": 0.684,
+        "mean_first_gate_sim_s": 25.0,
+        "median_first_gate_sim_s": 20.31,
+        "total_low_margin_samples_lt_010": 190,
+        "total_low_margin_samples_lt_020": 387,
+        "mean_rtf": 0.935,
+        "guard_totals": {
+          "CLEAR": 8606,
+          "SLOW": 1179,
+          "SIDESTEP": 1321,
+          "YIELD_SIDESTEP": 209,
+          "YIELD_SLOW": 156,
+          "YIELD_RETREAT": 89,
+          "YIELD_BRAKE": 23,
+          "BRAKE": 62,
+          "RETREAT": 71,
+          "NO_SCAN": 1
+        },
+        "by_speed": {
+          "0.6": {
+            "runs": 4,
+            "tracker_dynamic_contacts": 1,
+            "tracker_gate_contacts": 1,
+            "worst_min_dynamic_gap_m": -0.087,
+            "target_dynamic_contacts": 4,
+            "worst_min_target_gap_m": -0.054,
+            "mean_tracking_ratio": 0.9454,
+            "mean_tracking_ratio_moving": 0.9583,
+            "mean_range_m": 2.518,
+            "mean_speed_mps": 0.641,
+            "mean_target_speed_mps": 0.622,
+            "mean_moving_target_speed_mps": 0.688,
+            "mean_first_gate_sim_s": 22.05
+          },
+          "0.85": {
+            "runs": 4,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 1,
+            "worst_min_dynamic_gap_m": 0.027,
+            "target_dynamic_contacts": 5,
+            "worst_min_target_gap_m": -0.118,
+            "mean_tracking_ratio": 0.8646,
+            "mean_tracking_ratio_moving": 0.8717,
+            "mean_range_m": 2.589,
+            "mean_speed_mps": 0.707,
+            "mean_target_speed_mps": 0.622,
+            "mean_moving_target_speed_mps": 0.686,
+            "mean_first_gate_sim_s": 27.73
+          },
+          "1.1": {
+            "runs": 4,
+            "tracker_dynamic_contacts": 3,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": -0.119,
+            "target_dynamic_contacts": 4,
+            "worst_min_target_gap_m": -0.121,
+            "mean_tracking_ratio": 0.8139,
+            "mean_tracking_ratio_moving": 0.8068,
+            "mean_range_m": 2.311,
+            "mean_speed_mps": 0.684,
+            "mean_target_speed_mps": 0.617,
+            "mean_moving_target_speed_mps": 0.679,
+            "mean_first_gate_sim_s": 25.21
+          }
+        },
+        "by_phase": {
+          "0.0": {
+            "runs": 3,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": -0.045,
+            "target_dynamic_contacts": 3,
+            "worst_min_target_gap_m": -0.121,
+            "mean_tracking_ratio": 0.8533,
+            "mean_tracking_ratio_moving": 0.8555,
+            "mean_range_m": 2.505,
+            "mean_speed_mps": 0.686,
+            "mean_target_speed_mps": 0.617,
+            "mean_moving_target_speed_mps": 0.677,
+            "mean_first_gate_sim_s": 27.35
+          },
+          "0.5": {
+            "runs": 3,
+            "tracker_dynamic_contacts": 1,
+            "tracker_gate_contacts": 1,
+            "worst_min_dynamic_gap_m": -0.087,
+            "target_dynamic_contacts": 6,
+            "worst_min_target_gap_m": -0.118,
+            "mean_tracking_ratio": 0.9309,
+            "mean_tracking_ratio_moving": 0.9313,
+            "mean_range_m": 2.661,
+            "mean_speed_mps": 0.686,
+            "mean_target_speed_mps": 0.616,
+            "mean_moving_target_speed_mps": 0.681,
+            "mean_first_gate_sim_s": 23.07
+          },
+          "1.0": {
+            "runs": 3,
+            "tracker_dynamic_contacts": 1,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": -0.074,
+            "target_dynamic_contacts": 3,
+            "worst_min_target_gap_m": -0.053,
+            "mean_tracking_ratio": 0.8737,
+            "mean_tracking_ratio_moving": 0.8741,
+            "mean_range_m": 2.318,
+            "mean_speed_mps": 0.666,
+            "mean_target_speed_mps": 0.626,
+            "mean_moving_target_speed_mps": 0.693,
+            "mean_first_gate_sim_s": 19.89
+          },
+          "1.5": {
+            "runs": 3,
+            "tracker_dynamic_contacts": 2,
+            "tracker_gate_contacts": 1,
+            "worst_min_dynamic_gap_m": -0.119,
+            "target_dynamic_contacts": 1,
+            "worst_min_target_gap_m": -0.054,
+            "mean_tracking_ratio": 0.8407,
+            "mean_tracking_ratio_moving": 0.8547,
+            "mean_range_m": 2.405,
+            "mean_speed_mps": 0.671,
+            "mean_target_speed_mps": 0.623,
+            "mean_moving_target_speed_mps": 0.686,
+            "mean_first_gate_sim_s": 29.68
+          }
+        }
+      },
+      "runs": [
+        {
+          "name": "p0.5_s0.6_r1",
+          "phase": 0.5,
+          "speed": 0.6,
+          "repeat": 1,
+          "wall_seconds": 60.09,
+          "sim_end": 45.8,
+          "sample_count": 985,
+          "tracker_dynamic_contacts": [
+            {
+              "time": 22.276,
+              "craft": "tracker",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_tracker_drone::base_link::body",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 23.799,
+              "craft": "target",
+              "other": "dyn_box_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_box_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.851,
+            "dyn_box_east": 0.974,
+            "dyn_box_west": 0.548,
+            "dyn_ped_east": -0.087,
+            "dyn_ped_west": 0.211
+          },
+          "min_dynamic_gap_m": -0.087,
+          "min_dynamic_gap_at": {
+            "sim_s": 22.259,
+            "obstacle": "dyn_ped_east",
+            "guard": "SLOW"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.116,
+            "dyn_box_east": -0.043,
+            "dyn_box_west": 1.725,
+            "dyn_ped_east": 1.217,
+            "dyn_ped_west": 0.4
+          },
+          "min_target_gap_m": -0.043,
+          "min_target_gap_at": {
+            "sim_s": 23.797,
+            "obstacle": "dyn_box_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 37,
+            "lt_0.20": 47
+          },
+          "tracking_ratio": 0.9374,
+          "mission_counts": {
+            "SEARCHING": 1,
+            "TRACKING": 764,
+            "REACQUIRING": 50
+          },
+          "mean_range_m": 2.851,
+          "mean_speed_mps": 0.652,
+          "moving_window_s": [
+            6.53,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9325,
+          "mean_range_moving_m": 2.874,
+          "mean_speed_moving_mps": 0.646,
+          "mean_target_speed_mps": 0.618,
+          "mean_moving_target_speed_mps": 0.677,
+          "first_gate_passed_sim_s": 20.31,
+          "gates_passed": 2,
+          "gates_passed_sim_s": [
+            20.31,
+            40.66
+          ],
+          "gate_align_count": 3,
+          "overflight_requests": 9,
+          "yield_intervals": 17,
+          "guard_samples": {
+            "CLEAR": 680,
+            "SLOW": 112,
+            "SIDESTEP": 94,
+            "YIELD_SIDESTEP": 36,
+            "YIELD_SLOW": 23,
+            "YIELD_RETREAT": 8,
+            "YIELD_BRAKE": 5,
+            "BRAKE": 25,
+            "RETREAT": 2
+          },
+          "owner_counts": {
+            "HOLD": 3,
+            "UAST_TRAJECTORY": 10,
+            "TARGET_CLEARANCE": 2,
+            "UAST_HOLD": 1,
+            "UAST_VIEW_SEARCH": 4,
+            "GATE_CLEARANCE": 3
+          },
+          "rtf_estimate": 0.965,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 59.59,
+          "sim_end": 46.066,
+          "sample_count": 987,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [
+            {
+              "time": 33.111,
+              "craft": "tracker",
+              "other": "fpv_gate_annex_entry",
+              "pair": [
+                "office_tracker_drone::base_link::body",
+                "fpv_gate_annex_entry::frame::upper_beam_collision"
+              ]
+            }
+          ],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 18.353,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            },
+            {
+              "time": 18.631,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            },
+            {
+              "time": 19.519,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.64,
+            "dyn_box_east": 0.999,
+            "dyn_box_west": 0.375,
+            "dyn_ped_east": 1.167,
+            "dyn_ped_west": 0.027
+          },
+          "min_dynamic_gap_m": 0.027,
+          "min_dynamic_gap_at": {
+            "sim_s": 11.321,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.081,
+            "dyn_box_east": 0.28,
+            "dyn_box_west": 1.73,
+            "dyn_ped_east": -0.118,
+            "dyn_ped_west": 0.266
+          },
+          "min_target_gap_m": -0.118,
+          "min_target_gap_at": {
+            "sim_s": 19.52,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 7,
+            "lt_0.20": 11
+          },
+          "tracking_ratio": 0.9169,
+          "mission_counts": {
+            "TRACKING": 750,
+            "REACQUIRING": 68
+          },
+          "mean_range_m": 2.881,
+          "mean_speed_mps": 0.677,
+          "moving_window_s": [
+            6.79,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.927,
+          "mean_range_moving_m": 2.915,
+          "mean_speed_moving_mps": 0.668,
+          "mean_target_speed_mps": 0.61,
+          "mean_moving_target_speed_mps": 0.676,
+          "first_gate_passed_sim_s": 28.91,
+          "gates_passed": 2,
+          "gates_passed_sim_s": [
+            28.91,
+            41.06
+          ],
+          "gate_align_count": 3,
+          "overflight_requests": 12,
+          "yield_intervals": 20,
+          "guard_samples": {
+            "CLEAR": 715,
+            "SLOW": 75,
+            "YIELD_SLOW": 16,
+            "SIDESTEP": 128,
+            "YIELD_SIDESTEP": 29,
+            "YIELD_RETREAT": 7,
+            "BRAKE": 10,
+            "RETREAT": 7
+          },
+          "owner_counts": {
+            "HOLD": 3,
+            "UAST_TRAJECTORY": 10,
+            "UAST_VIEW_SEARCH": 7,
+            "TARGET_CLEARANCE": 1,
+            "GATE_CLEARANCE": 3,
+            "UAST_HOLD": 2
+          },
+          "rtf_estimate": 0.944,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p0.5_s1.1_r1",
+          "phase": 0.5,
+          "speed": 1.1,
+          "repeat": 1,
+          "wall_seconds": 60.09,
+          "sim_end": 45.986,
+          "sample_count": 988,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 16.939,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            },
+            {
+              "time": 17.316,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.714,
+            "dyn_box_east": 0.459,
+            "dyn_box_west": 0.139,
+            "dyn_ped_east": 1.368,
+            "dyn_ped_west": 0.125
+          },
+          "min_dynamic_gap_m": 0.125,
+          "min_dynamic_gap_at": {
+            "sim_s": 9.179,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.064,
+            "dyn_box_east": -0.018,
+            "dyn_box_west": 1.731,
+            "dyn_ped_east": -0.027,
+            "dyn_ped_west": 0.266
+          },
+          "min_target_gap_m": -0.027,
+          "min_target_gap_at": {
+            "sim_s": 17.009,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 30
+          },
+          "tracking_ratio": 0.9385,
+          "mission_counts": {
+            "TRACKING": 763,
+            "REACQUIRING": 50
+          },
+          "mean_range_m": 2.251,
+          "mean_speed_mps": 0.728,
+          "moving_window_s": [
+            6.81,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9344,
+          "mean_range_moving_m": 2.251,
+          "mean_speed_moving_mps": 0.725,
+          "mean_target_speed_mps": 0.621,
+          "mean_moving_target_speed_mps": 0.689,
+          "first_gate_passed_sim_s": 20.0,
+          "gates_passed": 3,
+          "gates_passed_sim_s": [
+            20.0,
+            25.56,
+            41.06
+          ],
+          "gate_align_count": 3,
+          "overflight_requests": 12,
+          "yield_intervals": 9,
+          "guard_samples": {
+            "CLEAR": 782,
+            "SLOW": 95,
+            "YIELD_SLOW": 9,
+            "SIDESTEP": 84,
+            "YIELD_RETREAT": 3,
+            "RETREAT": 7,
+            "YIELD_SIDESTEP": 3,
+            "BRAKE": 5
+          },
+          "owner_counts": {
+            "HOLD": 4,
+            "UAST_TRAJECTORY": 12,
+            "TARGET_CLEARANCE": 5,
+            "UAST_VIEW_SEARCH": 5,
+            "GATE_CLEARANCE": 3
+          },
+          "rtf_estimate": 0.925,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p0_s0.6_r1",
+          "phase": 0.0,
+          "speed": 0.6,
+          "repeat": 1,
+          "wall_seconds": 59.59,
+          "sim_end": 45.266,
+          "sample_count": 985,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 23.807,
+              "craft": "target",
+              "other": "dyn_box_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_box_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.484,
+            "dyn_box_east": 0.803,
+            "dyn_box_west": 0.007,
+            "dyn_ped_east": 1.542,
+            "dyn_ped_west": 0.35
+          },
+          "min_dynamic_gap_m": 0.007,
+          "min_dynamic_gap_at": {
+            "sim_s": 4.542,
+            "obstacle": "dyn_box_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.565,
+            "dyn_box_east": -0.036,
+            "dyn_box_west": 1.689,
+            "dyn_ped_east": 0.724,
+            "dyn_ped_west": 0.227
+          },
+          "min_target_gap_m": -0.036,
+          "min_target_gap_at": {
+            "sim_s": 23.815,
+            "obstacle": "dyn_box_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 8,
+            "lt_0.20": 12
+          },
+          "tracking_ratio": 0.9831,
+          "mission_counts": {
+            "TRACKING": 813,
+            "REACQUIRING": 14
+          },
+          "mean_range_m": 2.295,
+          "mean_speed_mps": 0.626,
+          "moving_window_s": [
+            6.58,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.996,
+          "mean_range_moving_m": 2.321,
+          "mean_speed_moving_mps": 0.604,
+          "mean_target_speed_mps": 0.617,
+          "mean_moving_target_speed_mps": 0.68,
+          "first_gate_passed_sim_s": 19.4,
+          "gates_passed": 2,
+          "gates_passed_sim_s": [
+            19.4,
+            41.5
+          ],
+          "gate_align_count": 2,
+          "overflight_requests": 17,
+          "yield_intervals": 5,
+          "guard_samples": {
+            "CLEAR": 685,
+            "SLOW": 127,
+            "YIELD_SLOW": 7,
+            "SIDESTEP": 161,
+            "YIELD_SIDESTEP": 2,
+            "RETREAT": 1,
+            "YIELD_RETREAT": 2
+          },
+          "owner_counts": {
+            "HOLD": 3,
+            "UAST_TRAJECTORY": 14,
+            "UAST_VIEW_SEARCH": 11,
+            "TARGET_CLEARANCE": 1,
+            "GATE_CLEARANCE": 2,
+            "UAST_HOLD": 1
+          },
+          "rtf_estimate": 0.921,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p0_s0.85_r1",
+          "phase": 0.0,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 58.59,
+          "sim_end": 45.305,
+          "sample_count": 961,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.837,
+            "dyn_box_east": 2.245,
+            "dyn_box_west": 0.58,
+            "dyn_ped_east": 0.04,
+            "dyn_ped_west": 0.248
+          },
+          "min_dynamic_gap_m": 0.04,
+          "min_dynamic_gap_at": {
+            "sim_s": 20.404,
+            "obstacle": "dyn_ped_east",
+            "guard": "SIDESTEP"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.084,
+            "dyn_box_east": 0.051,
+            "dyn_box_west": 1.725,
+            "dyn_ped_east": 0.819,
+            "dyn_ped_west": 0.26
+          },
+          "min_target_gap_m": 0.051,
+          "min_target_gap_at": {
+            "sim_s": 23.88,
+            "obstacle": "dyn_box_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 14,
+            "lt_0.20": 27
+          },
+          "tracking_ratio": 0.6052,
+          "mission_counts": {
+            "INIT": 7,
+            "SEARCHING": 1,
+            "REACQUIRING": 311,
+            "TRACKING": 489
+          },
+          "mean_range_m": 2.928,
+          "mean_speed_mps": 0.783,
+          "moving_window_s": [
+            6.49,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.5938,
+          "mean_range_moving_m": 2.9,
+          "mean_speed_moving_mps": 0.803,
+          "mean_target_speed_mps": 0.619,
+          "mean_moving_target_speed_mps": 0.674,
+          "first_gate_passed_sim_s": 42.96,
+          "gates_passed": 1,
+          "gates_passed_sim_s": [
+            42.96
+          ],
+          "gate_align_count": 1,
+          "overflight_requests": 9,
+          "yield_intervals": 17,
+          "guard_samples": {
+            "CLEAR": 791,
+            "NO_SCAN": 1,
+            "YIELD_SLOW": 9,
+            "SLOW": 71,
+            "SIDESTEP": 52,
+            "YIELD_SIDESTEP": 33,
+            "YIELD_RETREAT": 1,
+            "BRAKE": 3
+          },
+          "owner_counts": {
+            "HOLD": 2,
+            "UAST_HOLD": 4,
+            "UAST_TRAJECTORY": 11,
+            "UAST_VIEW_SEARCH": 9,
+            "TARGET_CLEARANCE": 2,
+            "GATE_CLEARANCE": 1
+          },
+          "rtf_estimate": 0.939,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p0_s1.1_r1",
+          "phase": 0.0,
+          "speed": 1.1,
+          "repeat": 1,
+          "wall_seconds": 58.59,
+          "sim_end": 45.233,
+          "sample_count": 962,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 18.144,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            },
+            {
+              "time": 19.124,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.751,
+            "dyn_box_east": 0.649,
+            "dyn_box_west": 0.416,
+            "dyn_ped_east": 0.307,
+            "dyn_ped_west": -0.045
+          },
+          "min_dynamic_gap_m": -0.045,
+          "min_dynamic_gap_at": {
+            "sim_s": 11.189,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.125,
+            "dyn_box_east": 0.241,
+            "dyn_box_west": 1.725,
+            "dyn_ped_east": -0.121,
+            "dyn_ped_west": 0.26
+          },
+          "min_target_gap_m": -0.121,
+          "min_target_gap_at": {
+            "sim_s": 19.125,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 13,
+            "lt_0.20": 34
+          },
+          "tracking_ratio": 0.9716,
+          "mission_counts": {
+            "SEARCHING": 6,
+            "TRACKING": 788,
+            "REACQUIRING": 17
+          },
+          "mean_range_m": 2.293,
+          "mean_speed_mps": 0.649,
+          "moving_window_s": [
+            6.56,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9768,
+          "mean_range_moving_m": 2.242,
+          "mean_speed_moving_mps": 0.643,
+          "mean_target_speed_mps": 0.614,
+          "mean_moving_target_speed_mps": 0.678,
+          "first_gate_passed_sim_s": 19.7,
+          "gates_passed": 4,
+          "gates_passed_sim_s": [
+            19.7,
+            25.61,
+            34.85,
+            40.3
+          ],
+          "gate_align_count": 4,
+          "overflight_requests": 8,
+          "yield_intervals": 23,
+          "guard_samples": {
+            "CLEAR": 672,
+            "SIDESTEP": 95,
+            "SLOW": 130,
+            "BRAKE": 4,
+            "RETREAT": 15,
+            "YIELD_SIDESTEP": 20,
+            "YIELD_RETREAT": 6,
+            "YIELD_BRAKE": 5,
+            "YIELD_SLOW": 15
+          },
+          "owner_counts": {
+            "HOLD": 5,
+            "UAST_HOLD": 1,
+            "UAST_TRAJECTORY": 10,
+            "UAST_VIEW_SEARCH": 4,
+            "TARGET_CLEARANCE": 1,
+            "GATE_CLEARANCE": 4
+          },
+          "rtf_estimate": 0.926,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p1.5_s0.6_r1",
+          "phase": 1.5,
+          "speed": 0.6,
+          "repeat": 1,
+          "wall_seconds": 58.59,
+          "sim_end": 45.606,
+          "sample_count": 969,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [
+            {
+              "time": 33.427,
+              "craft": "tracker",
+              "other": "fpv_gate_annex_entry",
+              "pair": [
+                "office_tracker_drone::base_link::body",
+                "fpv_gate_annex_entry::frame::upper_beam_collision"
+              ]
+            }
+          ],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 17.375,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 1.358,
+            "dyn_box_east": 0.57,
+            "dyn_box_west": 0.392,
+            "dyn_ped_east": 1.048,
+            "dyn_ped_west": 0.126
+          },
+          "min_dynamic_gap_m": 0.126,
+          "min_dynamic_gap_at": {
+            "sim_s": 8.079,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.313,
+            "dyn_box_east": 0.02,
+            "dyn_box_west": 1.731,
+            "dyn_ped_east": -0.054,
+            "dyn_ped_west": 0.379
+          },
+          "min_target_gap_m": -0.054,
+          "min_target_gap_at": {
+            "sim_s": 17.676,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 24
+          },
+          "tracking_ratio": 0.9241,
+          "mission_counts": {
+            "SEARCHING": 28,
+            "TRACKING": 743,
+            "REACQUIRING": 33
+          },
+          "mean_range_m": 2.692,
+          "mean_speed_mps": 0.614,
+          "moving_window_s": [
+            6.6,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9547,
+          "mean_range_moving_m": 2.632,
+          "mean_speed_moving_mps": 0.626,
+          "mean_target_speed_mps": 0.643,
+          "mean_moving_target_speed_mps": 0.712,
+          "first_gate_passed_sim_s": 29.2,
+          "gates_passed": 2,
+          "gates_passed_sim_s": [
+            29.2,
+            40.75
+          ],
+          "gate_align_count": 3,
+          "overflight_requests": 9,
+          "yield_intervals": 16,
+          "guard_samples": {
+            "CLEAR": 728,
+            "SLOW": 97,
+            "SIDESTEP": 95,
+            "YIELD_SIDESTEP": 12,
+            "YIELD_SLOW": 11,
+            "YIELD_RETREAT": 10,
+            "YIELD_BRAKE": 6,
+            "RETREAT": 5,
+            "BRAKE": 5
+          },
+          "owner_counts": {
+            "HOLD": 3,
+            "UAST_HOLD": 3,
+            "UAST_TRAJECTORY": 7,
+            "UAST_VIEW_SEARCH": 5,
+            "GATE_CLEARANCE": 3
+          },
+          "rtf_estimate": null,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p1.5_s0.85_r1",
+          "phase": 1.5,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 59.09,
+          "sim_end": 45.529,
+          "sample_count": 981,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.734,
+            "dyn_box_east": 0.566,
+            "dyn_box_west": 0.225,
+            "dyn_ped_east": 0.419,
+            "dyn_ped_west": 0.153
+          },
+          "min_dynamic_gap_m": 0.153,
+          "min_dynamic_gap_at": {
+            "sim_s": 6.124,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.848,
+            "dyn_box_east": 0.018,
+            "dyn_box_west": 1.728,
+            "dyn_ped_east": 0.888,
+            "dyn_ped_west": 0.266
+          },
+          "min_target_gap_m": 0.018,
+          "min_target_gap_at": {
+            "sim_s": 24.242,
+            "obstacle": "dyn_box_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 8
+          },
+          "tracking_ratio": 0.9596,
+          "mission_counts": {
+            "SEARCHING": 12,
+            "TRACKING": 783,
+            "REACQUIRING": 21
+          },
+          "mean_range_m": 2.33,
+          "mean_speed_mps": 0.682,
+          "moving_window_s": [
+            6.71,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9864,
+          "mean_range_moving_m": 2.321,
+          "mean_speed_moving_mps": 0.661,
+          "mean_target_speed_mps": 0.612,
+          "mean_moving_target_speed_mps": 0.672,
+          "first_gate_passed_sim_s": 19.25,
+          "gates_passed": 4,
+          "gates_passed_sim_s": [
+            19.25,
+            26.15,
+            36.66,
+            41.21
+          ],
+          "gate_align_count": 4,
+          "overflight_requests": 15,
+          "yield_intervals": 10,
+          "guard_samples": {
+            "CLEAR": 705,
+            "SLOW": 147,
+            "SIDESTEP": 110,
+            "YIELD_SIDESTEP": 8,
+            "YIELD_RETREAT": 6,
+            "RETREAT": 2,
+            "YIELD_SLOW": 3
+          },
+          "owner_counts": {
+            "HOLD": 5,
+            "UAST_HOLD": 1,
+            "UAST_TRAJECTORY": 10,
+            "UAST_VIEW_SEARCH": 4,
+            "TARGET_CLEARANCE": 2,
+            "GATE_CLEARANCE": 4
+          },
+          "rtf_estimate": 0.937,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p1.5_s1.1_r1",
+          "phase": 1.5,
+          "speed": 1.1,
+          "repeat": 1,
+          "wall_seconds": 60.1,
+          "sim_end": 45.175,
+          "sample_count": 964,
+          "tracker_dynamic_contacts": [
+            {
+              "time": 4.381,
+              "craft": "tracker",
+              "other": "dyn_box_west",
+              "pair": [
+                "office_tracker_drone::base_link::body",
+                "dyn_box_west::link::c"
+              ]
+            },
+            {
+              "time": 10.122,
+              "craft": "tracker",
+              "other": "dyn_ped_west",
+              "pair": [
+                "office_tracker_drone::base_link::body",
+                "dyn_ped_west::link::c"
+              ]
+            }
+          ],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.311,
+            "dyn_box_east": 0.741,
+            "dyn_box_west": -0.027,
+            "dyn_ped_east": 0.311,
+            "dyn_ped_west": -0.119
+          },
+          "min_dynamic_gap_m": -0.119,
+          "min_dynamic_gap_at": {
+            "sim_s": 10.129,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.312,
+            "dyn_box_east": 0.282,
+            "dyn_box_west": 1.725,
+            "dyn_ped_east": 0.354,
+            "dyn_ped_west": 0.266
+          },
+          "min_target_gap_m": 0.266,
+          "min_target_gap_at": {
+            "sim_s": 3.895,
+            "obstacle": "dyn_ped_west"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 77,
+            "lt_0.20": 96
+          },
+          "tracking_ratio": 0.6384,
+          "mission_counts": {
+            "SEARCHING": 11,
+            "TRACKING": 519,
+            "REACQUIRING": 283
+          },
+          "mean_range_m": 2.194,
+          "mean_speed_mps": 0.716,
+          "moving_window_s": [
+            6.74,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.6231,
+          "mean_range_moving_m": 2.089,
+          "mean_speed_moving_mps": 0.704,
+          "mean_target_speed_mps": 0.615,
+          "mean_moving_target_speed_mps": 0.674,
+          "first_gate_passed_sim_s": 40.6,
+          "gates_passed": 1,
+          "gates_passed_sim_s": [
+            40.6
+          ],
+          "gate_align_count": 1,
+          "overflight_requests": 7,
+          "yield_intervals": 9,
+          "guard_samples": {
+            "CLEAR": 744,
+            "SLOW": 71,
+            "RETREAT": 17,
+            "YIELD_RETREAT": 7,
+            "BRAKE": 2,
+            "SIDESTEP": 105,
+            "YIELD_SIDESTEP": 16,
+            "YIELD_SLOW": 2
+          },
+          "owner_counts": {
+            "HOLD": 2,
+            "UAST_VIEW_SEARCH": 16,
+            "UAST_TRAJECTORY": 15,
+            "UAST_HOLD": 5,
+            "TARGET_CLEARANCE": 1,
+            "GATE_CLEARANCE": 1
+          },
+          "rtf_estimate": 0.909,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p1_s0.6_r1",
+          "phase": 1.0,
+          "speed": 0.6,
+          "repeat": 1,
+          "wall_seconds": 58.59,
+          "sim_end": 45.193,
+          "sample_count": 964,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 17.449,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.679,
+            "dyn_box_east": 0.926,
+            "dyn_box_west": 0.086,
+            "dyn_ped_east": 0.175,
+            "dyn_ped_west": -0.015
+          },
+          "min_dynamic_gap_m": -0.015,
+          "min_dynamic_gap_at": {
+            "sim_s": 10.288,
+            "obstacle": "dyn_ped_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.064,
+            "dyn_box_east": 0.442,
+            "dyn_box_west": 1.773,
+            "dyn_ped_east": -0.053,
+            "dyn_ped_west": 0.264
+          },
+          "min_target_gap_m": -0.053,
+          "min_target_gap_at": {
+            "sim_s": 18.124,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 15,
+            "lt_0.20": 39
+          },
+          "tracking_ratio": 0.9371,
+          "mission_counts": {
+            "INIT": 7,
+            "SEARCHING": 7,
+            "TRACKING": 760,
+            "REACQUIRING": 37
+          },
+          "mean_range_m": 2.234,
+          "mean_speed_mps": 0.671,
+          "moving_window_s": [
+            6.53,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9498,
+          "mean_range_moving_m": 2.142,
+          "mean_speed_moving_mps": 0.662,
+          "mean_target_speed_mps": 0.612,
+          "mean_moving_target_speed_mps": 0.682,
+          "first_gate_passed_sim_s": 19.3,
+          "gates_passed": 2,
+          "gates_passed_sim_s": [
+            19.3,
+            40.0
+          ],
+          "gate_align_count": 2,
+          "overflight_requests": 10,
+          "yield_intervals": 15,
+          "guard_samples": {
+            "CLEAR": 675,
+            "YIELD_SLOW": 23,
+            "SLOW": 96,
+            "SIDESTEP": 142,
+            "YIELD_SIDESTEP": 17,
+            "YIELD_BRAKE": 2,
+            "BRAKE": 3,
+            "RETREAT": 5,
+            "YIELD_RETREAT": 1
+          },
+          "owner_counts": {
+            "HOLD": 2,
+            "UAST_TRAJECTORY": 8,
+            "UAST_VIEW_SEARCH": 5,
+            "TARGET_CLEARANCE": 2,
+            "GATE_CLEARANCE": 2,
+            "UAST_HOLD": 1
+          },
+          "rtf_estimate": null,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p1_s0.85_r1",
+          "phase": 1.0,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 60.59,
+          "sim_end": 46.08,
+          "sample_count": 989,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [
+            {
+              "time": 17.051,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            },
+            {
+              "time": 17.365,
+              "craft": "target",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_moving_target::body::body_collision",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.815,
+            "dyn_box_east": 0.318,
+            "dyn_box_west": 0.114,
+            "dyn_ped_east": 0.908,
+            "dyn_ped_west": 0.328
+          },
+          "min_dynamic_gap_m": 0.114,
+          "min_dynamic_gap_at": {
+            "sim_s": 5.54,
+            "obstacle": "dyn_box_west",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.082,
+            "dyn_box_east": -0.021,
+            "dyn_box_west": 1.731,
+            "dyn_ped_east": -0.053,
+            "dyn_ped_west": 0.262
+          },
+          "min_target_gap_m": -0.053,
+          "min_target_gap_at": {
+            "sim_s": 18.326,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 24
+          },
+          "tracking_ratio": 0.9767,
+          "mission_counts": {
+            "INIT": 4,
+            "TRACKING": 796,
+            "REACQUIRING": 15
+          },
+          "mean_range_m": 2.217,
+          "mean_speed_mps": 0.684,
+          "moving_window_s": [
+            6.53,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.9797,
+          "mean_range_moving_m": 2.143,
+          "mean_speed_moving_mps": 0.685,
+          "mean_target_speed_mps": 0.648,
+          "mean_moving_target_speed_mps": 0.722,
+          "first_gate_passed_sim_s": 19.81,
+          "gates_passed": 3,
+          "gates_passed_sim_s": [
+            19.81,
+            25.96,
+            40.61
+          ],
+          "gate_align_count": 3,
+          "overflight_requests": 8,
+          "yield_intervals": 19,
+          "guard_samples": {
+            "CLEAR": 681,
+            "YIELD_SLOW": 28,
+            "SLOW": 87,
+            "YIELD_BRAKE": 4,
+            "SIDESTEP": 143,
+            "YIELD_SIDESTEP": 17,
+            "RETREAT": 2,
+            "YIELD_RETREAT": 26,
+            "BRAKE": 1
+          },
+          "owner_counts": {
+            "HOLD": 4,
+            "UAST_TRAJECTORY": 8,
+            "UAST_VIEW_SEARCH": 7,
+            "UAST_HOLD": 1,
+            "GATE_CLEARANCE": 3,
+            "TARGET_CLEARANCE": 2
+          },
+          "rtf_estimate": 0.942,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        },
+        {
+          "name": "p1_s1.1_r1",
+          "phase": 1.0,
+          "speed": 1.1,
+          "repeat": 1,
+          "wall_seconds": 59.59,
+          "sim_end": 45.893,
+          "sample_count": 982,
+          "tracker_dynamic_contacts": [
+            {
+              "time": 22.368,
+              "craft": "tracker",
+              "other": "dyn_ped_east",
+              "pair": [
+                "office_tracker_drone::base_link::body",
+                "dyn_ped_east::link::c"
+              ]
+            }
+          ],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.444,
+            "dyn_box_east": 1.353,
+            "dyn_box_west": 0.291,
+            "dyn_ped_east": -0.074,
+            "dyn_ped_west": 0.171
+          },
+          "min_dynamic_gap_m": -0.074,
+          "min_dynamic_gap_at": {
+            "sim_s": 22.522,
+            "obstacle": "dyn_ped_east",
+            "guard": "SLOW"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.515,
+            "dyn_box_east": 0.032,
+            "dyn_box_west": 1.731,
+            "dyn_ped_east": 0.813,
+            "dyn_ped_west": 0.262
+          },
+          "min_target_gap_m": 0.032,
+          "min_target_gap_at": {
+            "sim_s": 23.917,
+            "obstacle": "dyn_box_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 19,
+            "lt_0.20": 35
+          },
+          "tracking_ratio": 0.7073,
+          "mission_counts": {
+            "SEARCHING": 5,
+            "TRACKING": 575,
+            "REACQUIRING": 233
+          },
+          "mean_range_m": 2.504,
+          "mean_speed_mps": 0.643,
+          "moving_window_s": [
+            6.53,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.6928,
+          "mean_range_moving_m": 2.462,
+          "mean_speed_moving_mps": 0.652,
+          "mean_target_speed_mps": 0.619,
+          "mean_moving_target_speed_mps": 0.675,
+          "first_gate_passed_sim_s": 20.55,
+          "gates_passed": 1,
+          "gates_passed_sim_s": [
+            20.55
+          ],
+          "gate_align_count": 1,
+          "overflight_requests": 9,
+          "yield_intervals": 12,
+          "guard_samples": {
+            "CLEAR": 748,
+            "SLOW": 71,
+            "YIELD_SLOW": 10,
+            "SIDESTEP": 112,
+            "YIELD_RETREAT": 12,
+            "YIELD_SIDESTEP": 16,
+            "YIELD_BRAKE": 1,
+            "BRAKE": 4,
+            "RETREAT": 8
+          },
+          "owner_counts": {
+            "HOLD": 2,
+            "UAST_TRAJECTORY": 12,
+            "UAST_VIEW_SEARCH": 11,
+            "TARGET_CLEARANCE": 3,
+            "GATE_CLEARANCE": 1,
+            "UAST_HOLD": 3
+          },
+          "rtf_estimate": 0.939,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        }
+      ]
+    },
+    "loop_pilot11": {
+      "aggregate": {
+        "tag": "loop_pilot11",
+        "runs": 1,
+        "contact_free_runs": 1,
+        "target_contact_free_runs": 1,
+        "tracker_dynamic_contacts": 0,
+        "tracker_dynamic_contact_events": [],
+        "tracker_gate_contacts": 0,
+        "tracker_gate_contact_events": [],
+        "worst_min_dynamic_gap_m": 0.227,
+        "worst_run": {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "sim_s": 31.31,
+          "obstacle": "dyn_ped_east",
+          "guard": "CLEAR"
+        },
+        "mean_run_min_dynamic_gap_m": 0.227,
+        "median_run_min_dynamic_gap_m": 0.227,
+        "target_dynamic_contacts": 0,
+        "target_dynamic_contact_events": [],
+        "worst_min_target_gap_m": 0.317,
+        "worst_target_run": {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "sim_s": 21.386,
+          "obstacle": "dyn_ped_east"
+        },
+        "mean_tracking_ratio": 0.8988,
+        "min_tracking_ratio": 0.8988,
+        "mean_tracking_ratio_moving": 0.8999,
+        "mean_range_m": 3.686,
+        "mean_speed_mps": 0.63,
+        "mean_range_moving_m": 3.685,
+        "mean_speed_moving_mps": 0.631,
+        "mean_target_speed_mps": 1.126,
+        "mean_moving_target_speed_mps": 1.342,
+        "mean_first_gate_sim_s": null,
+        "median_first_gate_sim_s": null,
+        "total_low_margin_samples_lt_010": 0,
+        "total_low_margin_samples_lt_020": 0,
+        "mean_rtf": null,
+        "guard_totals": {
+          "CLEAR": 637,
+          "SLOW": 170,
+          "SIDESTEP": 109,
+          "YIELD_SIDESTEP": 26,
+          "YIELD_SLOW": 5,
+          "YIELD_BRAKE": 8,
+          "YIELD_RETREAT": 7,
+          "RETREAT": 8,
+          "BRAKE": 12
+        },
+        "by_speed": {
+          "0.85": {
+            "runs": 1,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": 0.227,
+            "target_dynamic_contacts": 0,
+            "worst_min_target_gap_m": 0.317,
+            "mean_tracking_ratio": 0.8988,
+            "mean_tracking_ratio_moving": 0.8999,
+            "mean_range_m": 3.686,
+            "mean_speed_mps": 0.63,
+            "mean_target_speed_mps": 1.126,
+            "mean_moving_target_speed_mps": 1.342,
+            "mean_first_gate_sim_s": null
+          }
+        },
+        "by_phase": {
+          "0.5": {
+            "runs": 1,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": 0.227,
+            "target_dynamic_contacts": 0,
+            "worst_min_target_gap_m": 0.317,
+            "mean_tracking_ratio": 0.8988,
+            "mean_tracking_ratio_moving": 0.8999,
+            "mean_range_m": 3.686,
+            "mean_speed_mps": 0.63,
+            "mean_target_speed_mps": 1.126,
+            "mean_moving_target_speed_mps": 1.342,
+            "mean_first_gate_sim_s": null
+          }
+        }
+      },
+      "runs": [
+        {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 60.59,
+          "sim_end": 45.685,
+          "sample_count": 982,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.871,
+            "dyn_box_east": 2.921,
+            "dyn_box_west": 0.971,
+            "dyn_ped_east": 0.227,
+            "dyn_ped_west": 0.76
+          },
+          "min_dynamic_gap_m": 0.227,
+          "min_dynamic_gap_at": {
+            "sim_s": 31.31,
+            "obstacle": "dyn_ped_east",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.335,
+            "dyn_box_east": 0.527,
+            "dyn_box_west": 2.68,
+            "dyn_ped_east": 0.317,
+            "dyn_ped_west": 1.394
+          },
+          "min_target_gap_m": 0.317,
+          "min_target_gap_at": {
+            "sim_s": 21.386,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 0
+          },
+          "tracking_ratio": 0.8988,
+          "mission_counts": {
+            "INIT": 4,
+            "REACQUIRING": 79,
+            "TRACKING": 737
+          },
+          "mean_range_m": 3.686,
+          "mean_speed_mps": 0.63,
+          "moving_window_s": [
+            3.07,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.8999,
+          "mean_range_moving_m": 3.685,
+          "mean_speed_moving_mps": 0.631,
+          "mean_target_speed_mps": 1.126,
+          "mean_moving_target_speed_mps": 1.342,
+          "first_gate_passed_sim_s": null,
+          "gates_passed": 0,
+          "gates_passed_sim_s": [],
+          "gate_align_count": 0,
+          "overflight_requests": 8,
+          "yield_intervals": 18,
+          "guard_samples": {
+            "CLEAR": 637,
+            "SLOW": 170,
+            "SIDESTEP": 109,
+            "YIELD_SIDESTEP": 26,
+            "YIELD_SLOW": 5,
+            "YIELD_BRAKE": 8,
+            "YIELD_RETREAT": 7,
+            "RETREAT": 8,
+            "BRAKE": 12
+          },
+          "owner_counts": {
+            "HOLD": 1,
+            "UAST_HOLD": 1,
+            "UAST_TRAJECTORY": 11,
+            "UAST_VIEW_SEARCH": 7,
+            "TARGET_CLEARANCE": 5
+          },
+          "rtf_estimate": null,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        }
+      ]
+    },
+    "loop_pilot13": {
+      "aggregate": {
+        "tag": "loop_pilot13",
+        "runs": 1,
+        "contact_free_runs": 1,
+        "target_contact_free_runs": 1,
+        "tracker_dynamic_contacts": 0,
+        "tracker_dynamic_contact_events": [],
+        "tracker_gate_contacts": 0,
+        "tracker_gate_contact_events": [],
+        "worst_min_dynamic_gap_m": 0.499,
+        "worst_run": {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "sim_s": 20.824,
+          "obstacle": "dyn_box_doorway",
+          "guard": "SIDESTEP"
+        },
+        "mean_run_min_dynamic_gap_m": 0.499,
+        "median_run_min_dynamic_gap_m": 0.499,
+        "target_dynamic_contacts": 0,
+        "target_dynamic_contact_events": [],
+        "worst_min_target_gap_m": 0.302,
+        "worst_target_run": {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "sim_s": 21.145,
+          "obstacle": "dyn_ped_east"
+        },
+        "mean_tracking_ratio": 0.622,
+        "min_tracking_ratio": 0.622,
+        "mean_tracking_ratio_moving": 0.6227,
+        "mean_range_m": 4.013,
+        "mean_speed_mps": 0.585,
+        "mean_range_moving_m": 4.012,
+        "mean_speed_moving_mps": 0.585,
+        "mean_target_speed_mps": 1.145,
+        "mean_moving_target_speed_mps": 1.347,
+        "mean_first_gate_sim_s": null,
+        "median_first_gate_sim_s": null,
+        "total_low_margin_samples_lt_010": 0,
+        "total_low_margin_samples_lt_020": 0,
+        "mean_rtf": null,
+        "guard_totals": {
+          "CLEAR": 696,
+          "YIELD_SIDESTEP": 11,
+          "SLOW": 135,
+          "YIELD_SLOW": 6,
+          "YIELD_BRAKE": 1,
+          "YIELD_RETREAT": 4,
+          "SIDESTEP": 116,
+          "BRAKE": 7,
+          "RETREAT": 6
+        },
+        "by_speed": {
+          "0.85": {
+            "runs": 1,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": 0.499,
+            "target_dynamic_contacts": 0,
+            "worst_min_target_gap_m": 0.302,
+            "mean_tracking_ratio": 0.622,
+            "mean_tracking_ratio_moving": 0.6227,
+            "mean_range_m": 4.013,
+            "mean_speed_mps": 0.585,
+            "mean_target_speed_mps": 1.145,
+            "mean_moving_target_speed_mps": 1.347,
+            "mean_first_gate_sim_s": null
+          }
+        },
+        "by_phase": {
+          "0.5": {
+            "runs": 1,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": 0.499,
+            "target_dynamic_contacts": 0,
+            "worst_min_target_gap_m": 0.302,
+            "mean_tracking_ratio": 0.622,
+            "mean_tracking_ratio_moving": 0.6227,
+            "mean_range_m": 4.013,
+            "mean_speed_mps": 0.585,
+            "mean_target_speed_mps": 1.145,
+            "mean_moving_target_speed_mps": 1.347,
+            "mean_first_gate_sim_s": null
+          }
+        }
+      },
+      "runs": [
+        {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 61.6,
+          "sim_end": 45.703,
+          "sample_count": 982,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.499,
+            "dyn_box_east": 2.339,
+            "dyn_box_west": 0.784,
+            "dyn_ped_east": 1.162,
+            "dyn_ped_west": 0.948
+          },
+          "min_dynamic_gap_m": 0.499,
+          "min_dynamic_gap_at": {
+            "sim_s": 20.824,
+            "obstacle": "dyn_box_doorway",
+            "guard": "SIDESTEP"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.335,
+            "dyn_box_east": 0.501,
+            "dyn_box_west": 2.707,
+            "dyn_ped_east": 0.302,
+            "dyn_ped_west": 1.394
+          },
+          "min_target_gap_m": 0.302,
+          "min_target_gap_at": {
+            "sim_s": 21.145,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 0
+          },
+          "tracking_ratio": 0.622,
+          "mission_counts": {
+            "SEARCHING": 58,
+            "TRACKING": 510,
+            "REACQUIRING": 252
+          },
+          "mean_range_m": 4.013,
+          "mean_speed_mps": 0.585,
+          "moving_window_s": [
+            3.08,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.6227,
+          "mean_range_moving_m": 4.012,
+          "mean_speed_moving_mps": 0.585,
+          "mean_target_speed_mps": 1.145,
+          "mean_moving_target_speed_mps": 1.347,
+          "first_gate_passed_sim_s": null,
+          "gates_passed": 0,
+          "gates_passed_sim_s": [],
+          "gate_align_count": 0,
+          "overflight_requests": 10,
+          "yield_intervals": 11,
+          "guard_samples": {
+            "CLEAR": 696,
+            "YIELD_SIDESTEP": 11,
+            "SLOW": 135,
+            "YIELD_SLOW": 6,
+            "YIELD_BRAKE": 1,
+            "YIELD_RETREAT": 4,
+            "SIDESTEP": 116,
+            "BRAKE": 7,
+            "RETREAT": 6
+          },
+          "owner_counts": {
+            "HOLD": 1,
+            "UAST_HOLD": 2,
+            "UAST_TRAJECTORY": 12,
+            "TARGET_CLEARANCE": 2,
+            "UAST_VIEW_SEARCH": 8
+          },
+          "rtf_estimate": null,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        }
+      ]
+    },
+    "demo_final": {
+      "aggregate": {
+        "tag": "demo_final",
+        "runs": 1,
+        "contact_free_runs": 1,
+        "target_contact_free_runs": 1,
+        "tracker_dynamic_contacts": 0,
+        "tracker_dynamic_contact_events": [],
+        "tracker_gate_contacts": 0,
+        "tracker_gate_contact_events": [],
+        "worst_min_dynamic_gap_m": 0.593,
+        "worst_run": {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "sim_s": 27.324,
+          "obstacle": "dyn_ped_east",
+          "guard": "CLEAR"
+        },
+        "mean_run_min_dynamic_gap_m": 0.593,
+        "median_run_min_dynamic_gap_m": 0.593,
+        "target_dynamic_contacts": 0,
+        "target_dynamic_contact_events": [],
+        "worst_min_target_gap_m": 0.297,
+        "worst_target_run": {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "sim_s": 21.073,
+          "obstacle": "dyn_ped_east"
+        },
+        "mean_tracking_ratio": 0.6262,
+        "min_tracking_ratio": 0.6262,
+        "mean_tracking_ratio_moving": 0.627,
+        "mean_range_m": 4.143,
+        "mean_speed_mps": 0.737,
+        "mean_range_moving_m": 4.142,
+        "mean_speed_moving_mps": 0.738,
+        "mean_target_speed_mps": 1.15,
+        "mean_moving_target_speed_mps": 1.341,
+        "mean_first_gate_sim_s": null,
+        "median_first_gate_sim_s": null,
+        "total_low_margin_samples_lt_010": 0,
+        "total_low_margin_samples_lt_020": 0,
+        "mean_rtf": 0.909,
+        "guard_totals": {
+          "CLEAR": 765,
+          "SLOW": 62,
+          "SIDESTEP": 133,
+          "YIELD_SIDESTEP": 10,
+          "YIELD_SLOW": 3,
+          "BRAKE": 6,
+          "YIELD_RETREAT": 2
+        },
+        "by_speed": {
+          "0.85": {
+            "runs": 1,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": 0.593,
+            "target_dynamic_contacts": 0,
+            "worst_min_target_gap_m": 0.297,
+            "mean_tracking_ratio": 0.6262,
+            "mean_tracking_ratio_moving": 0.627,
+            "mean_range_m": 4.143,
+            "mean_speed_mps": 0.737,
+            "mean_target_speed_mps": 1.15,
+            "mean_moving_target_speed_mps": 1.341,
+            "mean_first_gate_sim_s": null
+          }
+        },
+        "by_phase": {
+          "0.5": {
+            "runs": 1,
+            "tracker_dynamic_contacts": 0,
+            "tracker_gate_contacts": 0,
+            "worst_min_dynamic_gap_m": 0.593,
+            "target_dynamic_contacts": 0,
+            "worst_min_target_gap_m": 0.297,
+            "mean_tracking_ratio": 0.6262,
+            "mean_tracking_ratio_moving": 0.627,
+            "mean_range_m": 4.143,
+            "mean_speed_mps": 0.737,
+            "mean_target_speed_mps": 1.15,
+            "mean_moving_target_speed_mps": 1.341,
+            "mean_first_gate_sim_s": null
+          }
+        }
+      },
+      "runs": [
+        {
+          "name": "p0.5_s0.85_r1",
+          "phase": 0.5,
+          "speed": 0.85,
+          "repeat": 1,
+          "wall_seconds": 60.1,
+          "sim_end": 45.874,
+          "sample_count": 981,
+          "tracker_dynamic_contacts": [],
+          "tracker_gate_contacts": [],
+          "tracker_ground_contacts": 1,
+          "tracker_other_contacts": [],
+          "target_dynamic_contacts": [],
+          "min_gap_by_obstacle_m": {
+            "dyn_box_doorway": 1.428,
+            "dyn_box_east": 0.959,
+            "dyn_box_west": 0.867,
+            "dyn_ped_east": 0.593,
+            "dyn_ped_west": 0.941
+          },
+          "min_dynamic_gap_m": 0.593,
+          "min_dynamic_gap_at": {
+            "sim_s": 27.324,
+            "obstacle": "dyn_ped_east",
+            "guard": "CLEAR"
+          },
+          "min_target_gap_by_obstacle_m": {
+            "dyn_box_doorway": 0.337,
+            "dyn_box_east": 0.496,
+            "dyn_box_west": 2.706,
+            "dyn_ped_east": 0.297,
+            "dyn_ped_west": 1.394
+          },
+          "min_target_gap_m": 0.297,
+          "min_target_gap_at": {
+            "sim_s": 21.073,
+            "obstacle": "dyn_ped_east"
+          },
+          "low_margin_samples": {
+            "lt_0.10": 0,
+            "lt_0.20": 0
+          },
+          "tracking_ratio": 0.6262,
+          "mission_counts": {
+            "INIT": 6,
+            "SEARCHING": 108,
+            "TRACKING": 506,
+            "REACQUIRING": 188
+          },
+          "mean_range_m": 4.143,
+          "mean_speed_mps": 0.737,
+          "moving_window_s": [
+            3.09,
+            40.0
+          ],
+          "tracking_ratio_moving": 0.627,
+          "mean_range_moving_m": 4.142,
+          "mean_speed_moving_mps": 0.738,
+          "mean_target_speed_mps": 1.15,
+          "mean_moving_target_speed_mps": 1.341,
+          "first_gate_passed_sim_s": null,
+          "gates_passed": 0,
+          "gates_passed_sim_s": [],
+          "gate_align_count": 0,
+          "overflight_requests": 7,
+          "yield_intervals": 8,
+          "guard_samples": {
+            "CLEAR": 765,
+            "SLOW": 62,
+            "SIDESTEP": 133,
+            "YIELD_SIDESTEP": 10,
+            "YIELD_SLOW": 3,
+            "BRAKE": 6,
+            "YIELD_RETREAT": 2
+          },
+          "owner_counts": {
+            "HOLD": 1,
+            "UAST_HOLD": 4,
+            "UAST_VIEW_SEARCH": 8,
+            "UAST_TRAJECTORY": 8
+          },
+          "rtf_estimate": 0.909,
+          "window_s": [
+            3.0,
+            40.0
+          ]
+        }
+      ]
+    }
+  }
+}

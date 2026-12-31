@@ -118,23 +118,29 @@ def launch_demo(context):
             bridge_topics.append('/office_demo/target_motion@std_msgs/msg/Bool]ignition.msgs.Boolean')
             bridge_topics.append('/office_demo/target_landing_started@std_msgs/msg/Bool[ignition.msgs.Boolean')
         return [
-            ExecuteProcess(cmd=[str(tools.parent / 'deps/bin/move_office_target'), target_route,
-                                target_kind, 'variable' if follow_z else 'level',
-                                'mission' if mission else 'continuous', pace],
-                           output='screen'),
             Node(package='ros_gz_bridge', executable='parameter_bridge',
                  arguments=bridge_topics,
                  output='screen'),
         ]
 
-    target_model, target_height = ('office-target-drone.sdf', '0.96') if target_kind == 'drone' else (
+    target_model, target_height = ('office-target-drone.sdf', '2.00') if target_kind == 'drone' else (
         'office-moving-target.sdf', '0.28',
+    )
+    # Spawn the target above its hover level (the motors take a moment to spin
+    # up) and start its controller before the model exists so it does not drop
+    # onto the floor while the spawner and controller start up.
+    target_x, target_y = '-2.40', '-1.20'
+    mover = ExecuteProcess(
+        cmd=[str(tools.parent / 'deps/bin/move_office_target'), target_route,
+             target_kind, 'variable' if follow_z else 'level',
+             'mission' if mission else 'continuous', pace],
+        output='screen',
     )
     spawn_target = Node(
         package='ros_gz_sim', executable='create',
         arguments=[
             '-world', 'indoor_office', '-file', str(tools / target_model),
-            '-name', 'office_moving_target', '-x', '-2.60', '-y', '-3.16', '-z', target_height,
+            '-name', 'office_moving_target', '-x', target_x, '-y', target_y, '-z', target_height,
         ],
         output='screen',
     )
@@ -152,6 +158,7 @@ def launch_demo(context):
                 'uast_max_speed': LaunchConfiguration('uast_max_speed'),
             }.items(),
         ),
+        mover,
         RegisterEventHandler(OnProcessExit(target_action=spawn_target, on_exit=start_mover)),
         spawn_target,
         *actions,

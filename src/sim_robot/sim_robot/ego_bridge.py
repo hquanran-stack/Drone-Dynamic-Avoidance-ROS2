@@ -8,6 +8,7 @@ The tracker keeps using the RGB-D target follower for visual tracking, but the
 * /position_cmd (quadrotor_msgs/PositionCommand) -> /cmd_vel (body frame)
 """
 import math
+from collections import deque
 
 import numpy as np
 import rclpy
@@ -21,6 +22,8 @@ from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32
 
 from .sensor_mounts import mounts
+from .ego_local_map import nearest_pose, transform_registered, swept_returns
+from .proximity import LocalAvoidance
 
 
 def rotation_matrix(q):
@@ -36,10 +39,25 @@ def yaw_of(q):
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
+def tracking_velocity(velocity, error, gain):
+    """Add bounded odom-frame feedback without overriding a trajectory stop."""
+    speed = float(np.linalg.norm(velocity))
+    if speed < 0.03 or gain == 0.0:
+        return velocity
+    # Limit correction near a stop. Never reverse the feed-forward vector.
+    bound = min(0.45, 0.65 * speed)
+    correction = error * min(gain, bound / max(float(np.linalg.norm(error)), 1e-9))
+    result = velocity + correction
+    return result / max(1.0, float(np.linalg.norm(result)) / 1.8)
+
+
 class EgoBridge(Node):
     def __init__(self):
         super().__init__('ego_bridge')
         self.set_parameters([rclpy.parameter.Parameter('use_sim_time', rclpy.Parameter.Type.BOOL, True)])
+        self.position_gain = self.declare_parameter('position_gain', 0.0).value
+        if not math.isfinite(self.position_gain) or self.position_gain < 0.0:
+            raise ValueError('position_gain must be finite and nonnegative')
         self.lidar_offset = np.asarray(mounts('drone')['lidar_link'], dtype=float)
         self.odom_pos = None
         self.odom_rot = None
@@ -56,6 +74,14 @@ class EgoBridge(Node):
         self.uast_yaw = None
         self.uast_yaw_receipt = None
 
+        self.odom_history = deque(maxlen=80)
+        self.lio_history = deque(maxlen=16)
+        self.registered = None
+        self.motion = LocalAvoidance()
+        self.target_xy = None
+        self.fused_count = self.forecast_count = 0
+        self.create_subscription(Odometry, '/aft_mapped_to_init', self.on_lio, qos_profile_sensor_data)
+        self.create_subscription(PointCloud2, '/cloud_registered', self.on_registered, qos_profile_sensor_data)
         self.cloud_pub = self.create_publisher(PointCloud2, '/ego/cloud', 2)
         self.goal_pub = self.create_publisher(PoseStamped, '/move_base_simple/goal', 10)
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
@@ -76,29 +102,80 @@ class EgoBridge(Node):
         self.odom_yaw = yaw_of(msg.pose.pose.orientation)
         self.odom_stamp = Time.from_msg(msg.header.stamp)
         self.odom_receipt = self.get_clock().now()
+        self.odom_history.append((self.odom_stamp.nanoseconds, self.odom_pos, self.odom_rot))
+
+    def on_lio(self, msg):
+        if msg.header.frame_id == 'camera_init':
+            p = msg.pose.pose.position
+            self.lio_history.append((Time.from_msg(msg.header.stamp).nanoseconds,
+                                     np.array([p.x, p.y, p.z]), rotation_matrix(msg.pose.pose.orientation)))
+
+    def on_registered(self, msg):
+        if msg.header.frame_id == 'camera_init' and msg.width:
+            self.registered = msg
+
+    @staticmethod
+    def xyz(msg):
+        fields = {f.name: f for f in msg.fields}
+        if any(k not in fields or fields[k].datatype != 7 for k in ('x','y','z')):
+            return None
+        dtype = np.dtype({'names': ['x', 'y', 'z'], 'formats': ['>f4' if msg.is_bigendian else '<f4'] * 3,
+                          'offsets': [fields[k].offset for k in ('x','y','z')], 'itemsize': msg.point_step})
+        pts = np.ndarray((msg.height, msg.width), dtype=dtype, buffer=msg.data,
+                         strides=(msg.row_step, msg.point_step)).reshape(-1)
+        xyz = np.column_stack([pts[k] for k in ('x','y','z')])
+        return xyz[np.isfinite(xyz).all(axis=1)]
+
+    def local_lio(self, stamp):
+        if self.registered is None:
+            return None
+        t = Time.from_msg(self.registered.header.stamp).nanoseconds
+        if not -50_000_000 <= stamp-t <= 160_000_000:
+            return None
+        lio = nearest_pose(self.lio_history, t, 45_000_000)
+        odom = nearest_pose(self.odom_history, t, 45_000_000)
+        if lio is None or odom is None:
+            return None
+        pts = self.xyz(self.registered)
+        if pts is None:
+            return None
+        aligned = transform_registered(pts, lio, odom)
+        valid = ((aligned[:, 2] > .10) & (aligned[:, 2] <= 2.8)
+                 & (np.linalg.norm(aligned - odom[0], axis=1) < 5.5))
+        return aligned[valid]
+
 
     def on_cloud(self, msg):
         if self.odom_pos is None or self.odom_rot is None:
             return
-        fields = {f.name: f for f in msg.fields}
-        if not all(k in fields for k in ('x', 'y', 'z')):
+        stamp = Time.from_msg(msg.header.stamp).nanoseconds
+        pose = nearest_pose(self.odom_history, stamp, 90_000_000)
+        xyz = self.xyz(msg)
+        if pose is None or xyz is None or len(xyz) < 30 or msg.header.frame_id != 'lidar_link':
             return
-        if any(fields[k].datatype != fields['x'].datatype for k in ('y', 'z')):
-            return
-        dt = np.dtype({'names': ['x', 'y', 'z'],
-                       'formats': ['<f4', '<f4', '<f4'],
-                       'offsets': [fields[k].offset for k in ('x', 'y', 'z')],
-                       'itemsize': msg.point_step})
-        pts = np.frombuffer(msg.data, dtype=dt)
-        xyz = np.column_stack((pts['x'], pts['y'], pts['z'])).astype(np.float64)
-        xyz += self.lidar_offset
-        world = xyz @ self.odom_rot.T + self.odom_pos
+        pos, rot = pose
+        self.motion.observe(stamp*1e-9, xyz, self.lidar_offset, pos, rot)
+        world = (xyz + self.lidar_offset) @ rot.T + pos
         ok = (np.isfinite(world).all(axis=1) & (world[:, 2] >= 0.05)
               & (world[:, 2] <= 2.8))
         world = world[ok].astype(np.float32)
         if len(world) < 8:
             return
-        out = create_cloud_xyz32(msg.header, world)
+        target = None
+        if self.target_z_receipt is not None and abs(stamp-self.target_z_receipt.nanoseconds) < 400_000_000:
+            target = self.target_xy
+        forecast = swept_returns(world, self.motion.moving, target)
+        extra = self.local_lio(stamp)
+        if extra is not None and len(extra):
+            world = np.vstack((world, extra))
+            self.fused_count += 1
+        if len(forecast):
+            world = np.vstack((world, forecast))
+            self.forecast_count += 1
+        if self.cloud_count % 50 == 0:
+            self.get_logger().info(f'Grid updates {self.cloud_count+1}, FAST-LIVO2 {self.fused_count}, '
+                                   f'with predicted obstacles {self.forecast_count}')
+        out = create_cloud_xyz32(msg.header, world.astype(np.float32))
         out.header.frame_id = 'odom'
         self.cloud_pub.publish(out)
         self.cloud_count += 1
@@ -118,6 +195,7 @@ class EgoBridge(Node):
 
     def on_prediction(self, msg):
         if msg.header.frame_id in ('odom', 'world') and math.isfinite(msg.point.z):
+            self.target_xy = np.array([msg.point.x, msg.point.y])
             self.target_z = float(msg.point.z)
             self.target_z_receipt = self.get_clock().now()
 
@@ -156,14 +234,24 @@ class EgoBridge(Node):
     def on_position_command(self, msg):
         if self.odom_pos is None:
             return
-        v = msg.velocity
-        if not all(math.isfinite(value) for value in (v.x, v.y, v.z, msg.yaw_dot)):
+        lag = (self.get_clock().now() - Time.from_msg(msg.header.stamp)).nanoseconds
+        if not -60_000_000 <= lag <= 200_000_000:
             return
+        v = msg.velocity
+        p = msg.position
+        if not all(math.isfinite(value) for value in (v.x, v.y, v.z, msg.yaw_dot, p.x, p.y, p.z)):
+            return
+        age = (self.get_clock().now() - self.odom_receipt).nanoseconds
+        if not (0 <= age <= 200_000_000) or not np.isfinite(self.odom_pos).all():
+            return
+        vx, vy, vz = tracking_velocity(
+            np.array([v.x, v.y, v.z]), np.array([p.x, p.y, p.z]) - self.odom_pos,
+            self.position_gain)
         c, s = math.cos(self.odom_yaw), math.sin(self.odom_yaw)
         cmd = Twist()
-        cmd.linear.x = float(c * v.x + s * v.y)
-        cmd.linear.y = float(-s * v.x + c * v.y)
-        cmd.linear.z = float(v.z)
+        cmd.linear.x = float(c * vx + s * vy)
+        cmd.linear.y = float(-s * vx + c * vy)
+        cmd.linear.z = float(vz)
         cmd.angular.z = float(msg.yaw_dot)
         if self.uast_yaw is not None and self.uast_yaw_receipt is not None:
             if (self.get_clock().now() - self.uast_yaw_receipt).nanoseconds < 500_000_000:

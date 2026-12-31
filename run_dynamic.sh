@@ -5,6 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 REPO="$PWD"
 PLANNER="${PLANNER:-uast}"
 EGO_CONTROL="${EGO_CONTROL:-0}"
+TARGET_SPEED="${TARGET_SPEED:-1.10}"
 export PYTHONNOUSERSITE=1 ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-73}" ROS_LOCALHOST_ONLY=1
 export PYTHONPATH="$REPO/deps/uast_runtime${PYTHONPATH:+:$PYTHONPATH}"
 export IGN_PARTITION="dynamic_patrol_${ROS_DOMAIN_ID}_$UID"
@@ -79,12 +80,12 @@ if [[ "$PLANNER" == ego ]]; then
   # EGO plans and is shown in RViz.  It only gets the velocity handoff when
   # EGO_CONTROL=1; the default remains UAST flight control because EGO's
   # close-range tracking and moving-obstacle handoff are still experimental.
-  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-4.00}" uast_model:="$REPO/tools/office-uast.onnx")
+  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-3.00}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-4.00}" uast_model:="$REPO/tools/office-uast.onnx")
   if [[ "$EGO_CONTROL" == 1 ]]; then
     sim_args+=(navigation_z:=true ego_assist:=true)
   fi
 else
-  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-2.50}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-4.00}" uast_model:="$REPO/tools/office-uast.onnx")
+  sim_args+=(follow_z:=true uast_max_speed:="${UAST_MAX_SPEED:-3.00}" proximity_guard:=true max_flight_height:="${MAX_FLIGHT_HEIGHT:-4.00}" uast_model:="$REPO/tools/office-uast.onnx")
 fi
 setsid ros2 launch sim_robot sim.launch.py "${sim_args[@]}" \
   software_rendering:=false gui:=true gui_gpu:=false \
@@ -115,17 +116,21 @@ setsid ros2 launch sim_robot fastlivo2.launch.py vehicle:=drone \
   >"$OUT_DYN/drone_fastlivo.log" 2>&1 &
 PIDS+=($!)
 
-# Wait briefly for Gazebo world server, then spawn the red target drone and fly it through the gates
+# Wait briefly for the Gazebo world server.  Start the target controller
+# before the model exists: it commands the hover point as soon as the target
+# appears, so the aircraft does not free-fall while the spawner starts.
+# The target is spawned 0.4 m above its hover point because the multicopter
+# motors take a moment to spin up; it settles to 1.60 m without touching down.
 sleep 4
-echo "[drone-viz] Spawning red target drone flying extended gate route..."
-timeout 25 ros2 run ros_gz_sim create \
-  -world indoor_office -file "$REPO/tools/office-target-drone.sdf" \
-  -name office_moving_target -x -2.60 -y -3.16 -z 0.96 \
-  >>"$OUT_DYN/drone_target.log" 2>&1
-
-setsid "$REPO/deps/bin/move_office_target" extended drone variable continuous 0.85 \
+echo "[drone-viz] Starting target controller and spawning target drone on the low office loop..."
+setsid "$REPO/deps/bin/move_office_target" office drone variable continuous "$TARGET_SPEED" \
   >>"$OUT_DYN/drone_target.log" 2>&1 &
 PIDS+=($!)
+
+timeout 25 ros2 run ros_gz_sim create \
+  -world indoor_office -file "${TARGET_SDF:-$REPO/tools/office-target-drone.sdf}" \
+  -name office_moving_target -x -2.40 -y -1.20 -z 2.00 \
+  >>"$OUT_DYN/drone_target.log" 2>&1
 
 # Target ground truth is for evaluation only; the tracker uses the RGB-D camera measurement.
 setsid ros2 run ros_gz_bridge parameter_bridge \
@@ -187,8 +192,15 @@ if [[ "${FASTLIVO_RVIZ:-1}" == 1 ]]; then
 fi
 
 echo "[drone-viz] Starting RGB-D target detector (YOLO weights if present, red-body fallback otherwise)..."
+detector_args=(--headless)
+if [[ "${SHOW_DETECTION:-1}" == 1 ]]; then detector_args=(); fi
+if [[ "${SAVE_DETECTION:-0}" == 1 ]]; then detector_args+=(--save-frames "$OUT_DYN/detections"); fi
+if [[ -n "${DRONE_WEIGHTS:-}" ]]; then
+  [[ -r "$DRONE_WEIGHTS" ]] || { echo "Missing detector: $DRONE_WEIGHTS" >&2; exit 1; }
+  detector_args+=(--drone-weights "$DRONE_WEIGHTS")
+fi
 setsid python3 "$REPO/tools/office_target_range.py" --target drone --vehicle drone \
-  --reliable-rgbd --headless --uast-mask --drone-weights "$REPO/tools/office-drone-yolo.onnx" \
+  --reliable-rgbd "${detector_args[@]}" --uast-mask \
   >"$OUT_DYN/drone_target_range.log" 2>&1 &
 PIDS+=($!)
 
@@ -215,7 +227,7 @@ if [[ "$PLANNER" == ego ]]; then
   setsid ros2 launch sim_robot ego_planner.launch.py params_file:="$EGO_PARAMS" \
     >"$OUT_DYN/drone_ego.log" 2>&1 &
   OPTIONAL_PIDS+=($!)
-  setsid ros2 run sim_robot ego_bridge --ros-args -p use_sim_time:=true \
+  setsid ros2 run sim_robot ego_bridge --ros-args -p use_sim_time:=true -p position_gain:="${EGO_POSITION_GAIN:-0.0}" \
     >"$OUT_DYN/drone_ego_bridge.log" 2>&1 &
   OPTIONAL_PIDS+=($!)
 fi

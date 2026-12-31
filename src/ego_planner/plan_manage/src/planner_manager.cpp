@@ -30,6 +30,8 @@ namespace ego_planner
     node->get_parameter("manager/use_distinctive_trajs", pp_.use_distinctive_trajs);
     node->get_parameter("manager/drone_id", pp_.drone_id);
 
+    // Trajectory time follows /clock. Wall-time profiling stays independent.
+    trajectory_clock_ = node->get_clock();
     local_data_.traj_id_ = 0;
     grid_map_.reset(new GridMap);
     // grid_map_->initMap(nh);
@@ -141,7 +143,7 @@ namespace ego_planner
       {
 
         double t;
-        double t_cur = (rclcpp::Clock().now() - local_data_.start_time_).seconds();
+        double t_cur = (trajectory_clock_->now() - local_data_.start_time_).seconds();
 
         vector<double> pseudo_arc_length;
         vector<Eigen::Vector3d> segment_point;
@@ -330,7 +332,7 @@ namespace ego_planner
     t_refine = rclcpp::Clock().now() - t_start;
 
     // save planned results
-    updateTrajInfo(pos, rclcpp::Clock().now());
+    updateTrajInfo(pos, trajectory_clock_->now());
 
     static double sum_time = 0;
     static int count_success = 0;
@@ -355,15 +357,14 @@ namespace ego_planner
       control_points.col(i) = stop_pos;
     }
 
-    updateTrajInfo(UniformBspline(control_points, 3, 1.0), rclcpp::Clock().now());
+    updateTrajInfo(UniformBspline(control_points, 3, 1.0), trajectory_clock_->now());
 
     return true;
   }
 
   bool EGOPlannerManager::checkCollision(int drone_id)
   {
-    // if (local_data_.start_time_.toSec() < 1e9) // It means my first planning has not started
-    if (local_data_.start_time_.seconds() < 1e9)
+    if (local_data_.traj_id_ == 0)
       return false;
 
     // double my_traj_start_time = local_data_.start_time_.toSec();
@@ -453,7 +454,7 @@ namespace ego_planner
     else
       return false;
 
-    auto time_now = rclcpp::Clock().now();
+    auto time_now = trajectory_clock_->now();
 
     global_data_.setGlobalTraj(gl_traj, time_now);
 
@@ -520,7 +521,7 @@ namespace ego_planner
     else
       return false;
 
-    auto time_now = rclcpp::Clock().now();
+    auto time_now = trajectory_clock_->now();
 
     global_data_.setGlobalTraj(gl_traj, time_now);
 

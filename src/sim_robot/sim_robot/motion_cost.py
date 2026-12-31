@@ -1,8 +1,8 @@
 """Estimate compact moving clusters and penalize crossing ahead of them."""
 import numpy as np
 
-LOOKAHEAD = 1.8
-WIDTH = 1.0
+LOOKAHEAD = 2.4
+WIDTH = 1.15
 
 
 def clusters(hits, origin):
@@ -64,4 +64,4 @@ def front_cost(path, times, center, velocity):
     length = speed*LOOKAHEAD+.52
     front = np.clip((lead+.15)/.28,0,1) * np.clip((length-lead)/.42,0,1)
     side = np.clip((WIDTH-across)/.40,0,1)
-    return 4.2*(front*side).max(axis=1) + .65*(front*side).sum(axis=1)
+    return 5.2*(front*side).max(axis=1) + .85*(front*side).sum(axis=1)

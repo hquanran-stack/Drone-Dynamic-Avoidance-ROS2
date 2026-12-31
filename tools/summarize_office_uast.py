@@ -12,8 +12,9 @@ import numpy as np
 # Positions match the simulated scene. Only used offline for evaluation.
 GATES = {
     'doorway': (.98, -.12),
-    'east': (4.45, -1.24),
-    'practice': (-5.20, 3.20),
+    'east': (3.95, -3.18),
+    'practice': (-3.42, 2.00),
+    'north': (5.20, 3.65),
     'annex_entry': (8.72, 1.43),
     'annex_workshop': (12.15, 2.28),
 }

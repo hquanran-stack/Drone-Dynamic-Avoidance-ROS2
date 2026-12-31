@@ -101,10 +101,11 @@ def gazebo(context):
         scene_models.extend([
             ('office_takeoff_pad', 'office_takeoff_pad', takeoff_x, takeoff_y, 0.0, 0.0),
             ('fpv_gate_doorway', 'office_fpv_gate', 0.98, -0.12, 0.0, 0.0),
-            ('fpv_gate_east', 'office_fpv_gate', 4.45, -1.24, 0.0, 0.0),
-            ('fpv_gate_practice', 'office_fpv_gate', -5.20, 3.20, 0.0, 0.0),
-            ('fpv_gate_annex_entry', 'office_fpv_gate', 8.72, 1.43, 0.0, 0.0),
-            ('fpv_gate_annex_workshop', 'office_fpv_gate', 12.15, 2.28, 0.0, 0.0),
+            ('fpv_gate_east', 'office_fpv_gate_round', 3.95, -3.18, 0.0, 0.0),
+            ('fpv_gate_practice', 'office_fpv_gate', -3.42, 2.00, 0.0, 1.5707963),
+            ('fpv_gate_north', 'office_fpv_gate_tall', 5.20, 3.65, 0.0, 0.0),
+            ('fpv_gate_annex_entry', 'office_fpv_gate_tall', 8.72, 1.43, 0.0, 0.0),
+            ('fpv_gate_annex_workshop', 'office_fpv_gate_round', 12.15, 2.28, 0.0, 0.0),
         ])
 
     def check_spawn(event, context):
@@ -216,7 +217,7 @@ def generate_launch_description():
         DeclareLaunchArgument('ego_exit_range', default_value='4.8'),
         DeclareLaunchArgument('proximity_guard', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('uast_model', default_value=''),
-        DeclareLaunchArgument('uast_max_speed', default_value='2.05'),
+        DeclareLaunchArgument('uast_max_speed', default_value='3.00'),
         DeclareLaunchArgument('initial_yaw', default_value='0.0'),
         # 让 Gazebo 能通过 model://sim_robot 找到小车模型，model://shelf 等找到 Fuel 下载的仓库模型
         SetEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH',

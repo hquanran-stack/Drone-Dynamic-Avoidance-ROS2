@@ -49,14 +49,14 @@ class TargetPrediction:
             return None
         return self.last_velocity.copy()
 
-    def estimate(self, now, lead=0.0):
+    def estimate(self, now, lead=0.0, max_age=0.95):
         if not self.samples:
             return None
         stamp, position = self.samples[-1]
         age = now - stamp
-        if not 0 <= age <= 0.95:
+        if not 0 <= age <= max_age:
             return None
-        return position + min(0.85, age + lead) * self.velocity
+        return position + min(max_age, age + lead) * self.velocity
 
     def passing_close(self, x, y):
         if not self.samples:

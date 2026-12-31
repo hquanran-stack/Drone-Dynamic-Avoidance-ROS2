@@ -1,0 +1,31 @@
+{
+  "first_s": 1.165,
+  "last_s": 45.874,
+  "samples": 981,
+  "visual_msgs": 502,
+  "yield_intervals": 8,
+  "min_envelope_gaps_m": {
+    "tracker/dyn_box_west": 0.867,
+    "tracker/dyn_ped_west": 0.941,
+    "tracker/dyn_box_doorway": 1.428,
+    "tracker/dyn_ped_east": 0.593,
+    "tracker/dyn_box_east": 0.959,
+    "target/dyn_box_west": 2.706,
+    "target/dyn_ped_west": 1.394,
+    "target/dyn_box_doorway": 0.337,
+    "target/dyn_ped_east": 0.297,
+    "target/dyn_box_east": 0.496
+  },
+  "contacts": {
+    "tracker/ground": 1
+  },
+  "guard_samples": {
+    "CLEAR": 765,
+    "SLOW": 62,
+    "SIDESTEP": 133,
+    "YIELD_SIDESTEP": 10,
+    "YIELD_SLOW": 3,
+    "BRAKE": 6,
+    "YIELD_RETREAT": 2
+  }
+}

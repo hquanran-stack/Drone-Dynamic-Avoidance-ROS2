@@ -34,6 +34,8 @@ setup(
       + tree('models/office_annex')
       + tree('models/office_tracker_drone')
       + tree('models/office_fpv_gate')
+      + tree('models/office_fpv_gate_tall')
+      + tree('models/office_fpv_gate_round')
       + tree('models/office_takeoff_pad')
       + tree('config/glim')              # GLIM configuration (the console's mapping_glim stack reads it from share/)
       + tree('models/fuel')              # Gazebo Fuel 上下载的仓库模型（带 meshes 子目录）
