@@ -1,0 +1,124 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="module-overview" name="功能模块总览（横向）">
+    <mxGraphModel dx="1700" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="band1" value="① 场景与传感器" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fillColor=#F4F8FD;strokeColor=#B5D4F4;fontColor=#0C447C;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="50" width="230" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="band2" value="② 识别与跟踪" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fillColor=#F4F8FD;strokeColor=#B5D4F4;fontColor=#0C447C;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="50" width="260" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="band3" value="③ 决策与安全（把关）" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fillColor=#F1FAF6;strokeColor=#9FE1CB;fontColor=#085041;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="630" y="50" width="620" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="band4" value="④ 执行" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fillColor=#F1FAF6;strokeColor=#9FE1CB;fontColor=#085041;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="50" width="210" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="band5" value="⑤ 记录（只看不控）" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fillColor=#F7F6F1;strokeColor=#D3D1C7;fontColor=#444441;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1550" y="50" width="150" height="470" as="geometry" />
+        </mxCell>
+
+        <mxCell id="target" value="&lt;b&gt;目标机&lt;/b&gt;&lt;br&gt;按固定环线飞&lt;br&gt;自己不会避障" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;fontColor=#0C447C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="100" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="camera" value="&lt;b&gt;前视摄像头&lt;/b&gt;&lt;br&gt;彩色画面 + 深度" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;fontColor=#0C447C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="200" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="lidar" value="&lt;b&gt;激光雷达&lt;/b&gt;&lt;br&gt;量四周距离" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;fontColor=#0C447C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="300" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="depth" value="&lt;b&gt;上下方深度&lt;/b&gt;&lt;br&gt;看头顶和脚下" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;fontColor=#0C447C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="400" width="190" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="detect" value="&lt;b&gt;认出目标机&lt;/b&gt;&lt;br&gt;算多远、在画面哪边&lt;br&gt;把握不到 50% 就丢弃" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;fontColor=#0C447C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="345" y="200" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="track" value="&lt;b&gt;预测与跟踪&lt;/b&gt;&lt;br&gt;记速度、猜去向&lt;br&gt;决定往哪儿追" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;fontColor=#0C447C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="345" y="340" width="210" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="policy" value="&lt;b&gt;飞行策略模型&lt;/b&gt;&lt;br&gt;一次给几组候选飞法&lt;br&gt;（位置 / 速度 / 加速度）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="650" y="250" width="190" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="gate" value="&lt;b&gt;门框规则&lt;/b&gt;&lt;br&gt;过门走门洞中间&lt;br&gt;卡住可倒出" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="870" y="95" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="guard3d" value="&lt;b&gt;三维守护&lt;/b&gt;&lt;br&gt;前方扫掠盒内&lt;br&gt;不许有障碍点" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAEEDA;strokeColor=#854F0B;fontColor=#633806;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="95" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="prox" value="&lt;b&gt;动态避障&lt;/b&gt;&lt;br&gt;预测人和箱子&lt;br&gt;往哪走" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="870" y="185" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="height" value="&lt;b&gt;高度与低障碍&lt;/b&gt;&lt;br&gt;限高 4 米&lt;br&gt;低障碍只拦下降" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="185" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="guardall" value="&lt;b&gt;统一安全把关&lt;/b&gt;&lt;br&gt;候选不过关就换&lt;br&gt;全不过 → 走门框通道或停" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAEEDA;strokeColor=#854F0B;fontColor=#633806;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="870" y="330" width="350" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="limit" value="&lt;b&gt;限速限加速度&lt;/b&gt;&lt;br&gt;前进加速 ≤ 3 m/s²&lt;br&gt;偏航变化 ≤ 7 rad/s²" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="250" width="170" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="sim" value="&lt;b&gt;飞机在仿真里飞&lt;/b&gt; &lt;br&gt;Gazebo 物理闭环" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="400" width="170" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="eval" value="&lt;b&gt;记录与评估&lt;/b&gt;&lt;br&gt;飞行数据、接触、净空&lt;br&gt;真值只看不控" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1EFE8;strokeColor=#888780;fontColor=#444441;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1562" y="300" width="126" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#5F5E5A;" edge="1" parent="1" source="camera" target="detect">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#5F5E5A;" edge="1" parent="1" source="detect" target="track">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#5F5E5A;" edge="1" parent="1" source="track" target="policy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#5F5E5A;" edge="1" parent="1" source="policy" target="guardall">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#993C1D;" edge="1" parent="1" source="gate" target="guardall">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#993C1D;" edge="1" parent="1" source="guard3d" target="guardall">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#993C1D;" edge="1" parent="1" source="prox" target="guardall">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#993C1D;" edge="1" parent="1" source="height" target="guardall">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#5F5E5A;" edge="1" parent="1" source="guardall" target="limit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#5F5E5A;" edge="1" parent="1" source="limit" target="sim">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#888780;" edge="1" parent="1" source="lidar" target="prox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#888780;" edge="1" parent="1" source="depth" target="height">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#888780;" edge="1" parent="1" source="sim" target="eval">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#888780;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="sim" target="camera">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1405" y="30" />
+              <mxPoint x="155" y="30" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
