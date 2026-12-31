@@ -2,7 +2,7 @@
 
 > 当前版本（2026-12-31）使用自训 YOLO v3 检测（[说明](docs/yolo-v3.md)，`SHOW_DETECTION=1` 默认显示检测窗口）、低空平滑目标环线、高低/圆形混合门和通用三维包络守卫；本轮 GIF、难点、失败尝试、技术细节和未解决问题见 [docs/validation-2026-12-31.md](docs/validation-2026-12-31.md)。下文 V2/V3 条目保留历史说明。
 
-Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本环线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、MID-360 风格激光雷达的局部避障、上下方深度、通用三维包络和门框约束飞行。场景包含三个移动箱、两名行人和六扇门（低/高方门与圆形环门）。仿真同时运行 FAST-LIVO2 与可选的 EGO-Planner 三维局部规划；当前飞控仍使用 `/wheel_odom`，FAST-LIVO2 尚未接管定位。仅用于仿真。
+Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本环线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、MID-360 风格激光雷达的局部避障、上下方深度、通用三维包络和门框约束飞行。场景包含三个移动箱、两名行人和六扇门（低/高方门与圆形环门）。仿真同时运行 FAST-LIVO2 与可选的 EGO-Planner 三维局部规划；当前飞控仍使用 `/wheel_odom`，FAST-LIVO2 尚未接管定位。仅用于仿真。系统节点拓扑、跟踪状态机与飞控单周期决策优先级见 [docs/FLOWCHART.md](docs/FLOWCHART.md)。
 
 ## 演示
 
