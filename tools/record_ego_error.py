@@ -49,7 +49,7 @@ def main():
             )
 
         node.create_subscription(
-            Odometry, "/wheel_odom", lambda m: state.update(odom=m), 10
+            Odometry, "/odom", lambda m: state.update(odom=m), 10
         )
         node.create_subscription(
             String, "/office_demo/uast_status", lambda m: state.update(owner=m.data), 10

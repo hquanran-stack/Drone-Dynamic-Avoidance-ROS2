@@ -166,7 +166,11 @@ class FlightVelocity(Node):
         self.create_subscription(String, '/office_demo/mission_state', self.update_mission_state, gate_qos)
         self.create_subscription(PoseStamped, '/office_demo/return_goal', self.update_return_goal, gate_qos)
         self.create_subscription(PoseStamped, '/office_demo/search_goal', self.update_search_goal, 5)
-        self.create_subscription(Odometry, '/wheel_odom', self.update_position, qos_profile_sensor_data)
+        # Localisation comes from FAST-LIVO2 (via livo_localization).  Gazebo's
+        # /wheel_odom is exact physics ground truth and is kept out of control:
+        # it remains published only for evaluation.
+        self.odom_topic = self.declare_parameter('odom_topic', '/odom').value
+        self.create_subscription(Odometry, self.odom_topic, self.update_position, qos_profile_sensor_data)
         lidar_qos = QoSProfile(depth=1) if self.uast else qos_profile_sensor_data
         self.create_subscription(PointCloud2, '/points_fastlio', self.observe_side_scan, lidar_qos)
         self.create_subscription(Twist, '/cmd_vel', self.update_navigation, 1)

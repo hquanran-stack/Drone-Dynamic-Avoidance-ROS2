@@ -15,8 +15,8 @@ def generate_launch_description():
         package='ego_planner', executable='ego_planner_node', name='ego_planner_node',
         output='screen', parameters=[params],
         remappings=[
-            ('odom_world', '/wheel_odom'),
-            ('grid_map/odom', '/wheel_odom'),
+            ('odom_world', '/odom'),
+            ('grid_map/odom', '/odom'),
             ('grid_map/cloud', '/ego/cloud'),
             ('grid_map/occupancy_inflate', '/ego/grid_map/occupancy_inflate'),
             ('planning/bspline', '/ego/planning/bspline'),

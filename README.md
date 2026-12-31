@@ -2,7 +2,7 @@
 
 > 当前版本（2026-12-31）使用自训 YOLO v3 检测（[说明](docs/yolo-v3.md)，`SHOW_DETECTION=1` 默认显示检测窗口）、低空平滑目标环线、高低/圆形混合门和通用三维包络守卫；本轮 GIF、难点、失败尝试、技术细节和未解决问题见 [docs/validation-2026-12-31.md](docs/validation-2026-12-31.md)。下文 V2/V3 条目保留历史说明。
 
-Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本环线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、MID-360 风格激光雷达的局部避障、上下方深度、通用三维包络和门框约束飞行。场景包含三个移动箱、两名行人和六扇门（低/高方门与圆形环门）。仿真同时运行 FAST-LIVO2 与可选的 EGO-Planner 三维局部规划；当前飞控仍使用 `/wheel_odom`，FAST-LIVO2 尚未接管定位。仅用于仿真。通俗版的系统流程图（整体流程、跟丢后怎么办、避障优先级）见 [docs/FLOWCHART.md](docs/FLOWCHART.md)。
+Ubuntu 22.04、ROS 2 Humble、Gazebo Fortress 下的双无人机动态跟飞仿真。红色目标机沿脚本环线穿过办公室，追踪机用前视 RGB-D 做视觉跟踪，并结合 UAST 策略、MID-360 风格激光雷达的局部避障、上下方深度、通用三维包络和门框约束飞行。场景包含三个移动箱、两名行人和六扇门（低/高方门与圆形环门）。仿真同时运行 FAST-LIVO2 与可选的 EGO-Planner 三维局部规划；追踪机的飞控、跟踪与 Nav2 定位已改用 FAST-LIVO2 输出的 `/odom`（经 `livo_localization` 对齐到 odom 坐标系），Gazebo 真值 `/wheel_odom` 只保留给评估/监控。仅用于仿真。通俗版的系统流程图（整体流程、跟丢后怎么办、避障优先级）见 [docs/FLOWCHART.md](docs/FLOWCHART.md)。
 
 ## 演示
 
@@ -96,6 +96,7 @@ V2 的改动：
 
 - **MID-360 风格雷达**：`office_tracker_drone` 使用 40 线、水平 360°、垂直 -7°~52°、10 Hz 的 `gpu_lidar`，量程 0.1–40 m；`cloud_adapter` 输出 `/points_fastlio`。FAST-LIVO2 的 `fastlivo2_sim.yaml` 使用对应的 `lidar_type: 2` 和 `scan_line: 40`。
 - **FAST-LIVO2**：订阅 `/points_fastlio`、`/camera/image`、`/imu`（以及配置中的里程计），发布 `/aft_mapped_to_init`、`/path`、`/planning_cloud` 和 `/cloud_registered`。`/planning_cloud` 是供规划使用的几何点云；`/cloud_registered` 是 VIO 帧中投影到当前相机图像得到颜色的 RGB 点云。
+- **定位接入（`livo_localization`）**：`/aft_mapped_to_init` 在 FAST-LIVO2 自己的 `camera_init` 系里、`twist` 为空且只有 10 Hz。`livo_localization` 在飞机静止于起飞垫期间（等待 IMU 初始化和重力对齐稳定 2 s）用已知起飞位姿一次性锁存 `camera_init -> odom` 固定变换，之后把每个 LIVO 位姿换算到 `/odom`，用相邻位姿差分补出机体系 twist，并以同一时间戳广播 `odom -> base_link` TF。**起飞后的漂移不会被真值纠正**；`/wheel_odom` 与 `/wheel_odom_tf`（映射到 `/ground_truth_tf`）仅用于评估。细节和实测见 [docs/LIVO_LOCALIZATION.md](docs/LIVO_LOCALIZATION.md)。
 - **PCL 点云只有高度色是正常的**：主 RViz（`dynamic/dynamic-nav2.rviz`）里的 `/points_fastlio` 使用 `AxisColor: Z`，表示高度，不是相机颜色。启动脚本会额外打开 `tools/fastlivo2-fusion.rviz`，其中「彩色融合点云」显示 `/cloud_registered`，并显示 `/planning_cloud` 和前视相机。看图时注意窗口标题/显示项，不要用 Nav2 窗口判断是否用了相机。
 - **EGO-Planner**：`src/ego_planner/` 来自 ZJU `ego-planner-swarm` 的 ROS 2 版本（保留 GPLv3 许可），通过 `PLANNER=ego ./run_dynamic.sh` 启用。`ego_bridge` 把 MID-360 点云转到 `odom`，把目标跟随点转成 `/move_base_simple/goal`，再把 `/position_cmd` 转成机体系速度。
 - **默认模式**：`PLANNER` 默认为 `uast`。`PLANNER=ego` 默认只运行 EGO 规划与可视化，飞行仍由 UAST 控制；只有显式设置 `EGO_CONTROL=1` 才会把近距离速度控制权交给 EGO。实测 EGO 接管时目标距离更长，并出现过对行人和桌子的接触，因此该接管开关仍是实验性的，不是推荐的默认配置。EGO 进程已从关键进程列表分离，节点或 `traj_server` 退出不会中止 UAST 主仿真。
@@ -111,7 +112,7 @@ V2 的改动：
 7. **红色目标机**（`tools/move_office_target.cc`、`tools/office-target-drone.sdf`）：目标机是带惯量、四个旋翼和 `MulticopterVelocityControl` 的物理体；驱动器读取实际位姿，按脚本航线的位置/速度做速度和 PD 闭环，发布 `/office_moving_target/cmd_vel`。碰撞通过 Gazebo 物理引擎生效；机身和脚架装有接触传感器。
 8. **Nav2 的角色**（`run_dynamic.sh`、`dynamic/dynamic_follow_bt.xml`）：只用 Nav2 的规划/恢复行为提供目标点更新和走廊绕行参考；`controller_server` 的 `cmd_vel` 重映射到 `/office_demo/nav_cmd_vel`，由 `target_follower` 转发到最终飞行控制。真正的跟飞速度由 UAST 与安全控制层决定。
 9. **评估**（`tools/monitor_follow.py`）：订阅同一物理快照的 `dynamic_pose/info`、两架无人机的接触传感器、`ground_truth`、目标真值和视觉测量；写入 `flight.csv`、`contacts.jsonl`、`summary.json`。净空是包围球保守估计，负值不等于真实接触；接触以物理接触传感器为准。真值只用于评估，不进入控制。`tools/validate_dynamic_margins.py` 固定相位/障碍速度/目标速度批量跑矩阵，`tools/summarize_margin_runs.py` 汇总接触、净空、跟踪率（全部/目标起步后）与移动目标速度。
-10. **FAST-LIVO2 与彩色点云**：FAST-LIVO2 在 LIVO 模式下用 VIO 帧的当前图像给点云投影上色；LIO 帧没有 RGB 信息。`publish_frame_world` 只在 VIO 帧生成非空彩色云时发布，避免 LIO 帧的空点云以 10 Hz 清空 RViz 中的颜色。
+10. **FAST-LIVO2 与彩色点云**：FAST-LIVO2 在 LIVO 模式下用 VIO 帧的当前图像给点云投影上色；LIO 帧没有 RGB 信息。`publish_frame_world` 只在 VIO 帧生成非空彩色云时发布，避免 LIO 帧的空点云以 10 Hz 清空 RViz 中的颜色。FAST-LIVO2 的里程计经 `livo_localization` 转成 `/odom` 后供飞控、目标跟踪、Nav2 和 EGO 桥接使用；Gazebo 真值已经不参与任何控制。
 11. **EGO-Planner 可选模式**（`PLANNER=ego`）：EGO 订阅 MID-360 点云、里程计和目标点，持续生成三维 B 样条轨迹；默认只供观察，UAST 继续控制飞行。设置 `EGO_CONTROL=1` 后，近距离且 EGO 有可用轨迹时由 EGO 接管三维局部速度，UAST 保留远距追赶和丢失目标后的搜索/重捕获。门框、深度净空和动态避障保护层继续生效。该接管模式尚未通过安全验收。
 
 ## 验证结果
@@ -192,7 +193,7 @@ grep 'office-uast.onnx' MODELS.sha256 | sha256sum -c -
 - **默认动态避障是局部水平和垂直决策**，EGO 混合模式仍在校验中。最终代码尚未重跑完整 12 轮多相位/多速度矩阵（本轮只有 phase 0.5 / 障碍 0.85 的两轮代表跑次）；历史长跑中仍有负保守净空或真实接触，不能承诺任意场景零接触。
 - **检测回退不是学习模型**：缺少红色专用 YOLO 权重时，红色物体、遮挡和远处小目标可能导致漏检/误检；需要恢复或训练检测权重，并评估不同光照、视角和遮挡。
 - **UAST 模型文件较大且未纳入仓库**（`.gitignore` 忽略 `.onnx`），新环境要按上面的导出来恢复；检测权重则需要单独准备。建议在 Release 中提供带校验值的模型文件。
-- **FAST-LIVO2 尚未接管飞控定位**：它已运行并发布轨迹和点云，但飞控仍订阅 `/wheel_odom`，且 FAST-LIVO2 彩色云比几何点云稀疏。实飞前需要把 FAST-LIVO2 位姿接入控制闭环，并替换仿真真值和动力学假设。
+- **FAST-LIVO2 已接管控制定位，但还没重跑完整验收矩阵**：`/odom` 现在来自 FAST-LIVO2（`livo_localization` 对齐 + 差分 twist），`/wheel_odom` 只做评估。已知代价：10 Hz 位姿/延迟（短测中目标跟踪频繁在 TRACKING/REACQUIRING 间切换）、启动等待 LIVO 对齐约 5–8 s（期间飞控不输出，脚架在起飞垫上有短暂地面接触）、z 向噪声在瞬态可达约 0.1 m。悬停短测与 84 s 动态短跑结果见 [docs/LIVO_LOCALIZATION.md](docs/LIVO_LOCALIZATION.md)；仍需在多相位/多速度矩阵上对比原真值基线后，才能说跟踪与避障指标不回退。实飞前还要替换仿真动力学假设。
 - **EGO-Planner 仍是可选实验模式**：默认入口保持原有的 UAST 控制器；`EGO_CONTROL=1` 的近距离接管实验中出现过对行人和桌子的接触，并且跟踪距离比 UAST 长。还需要更多静态障碍、动态穿越与丢失目标跑次，先解决 EGO 对移动障碍的预测和接管边界，再考虑设为默认。
 - **严格 50% 置信度过滤降低远距离跟踪率**：目标在 4.6 m 左右时 YOLO 置信度经常低于 0.50；完全忽略后跟踪率从 0.899 降到 0.622/0.626，初始锁定推迟到 5.8–8.4 s，并出现 5–7 s 长丢失。这是按用户要求执行的直接代价；需要云台、更强的检测模型，或经确认后允许低置信度只用于把镜头转过去。
 - **云台相机尚未加入**：固定前视相机只有约 ±40° 水平视场，北高门上方越障时目标在下方出画；最终两轮出现 5–7 s 长丢失。下一步在独立分支 `feature/gimbal` 上评估检测云台（只给检测相机加云台并回传角度做外参变换，安全深度/门框/FAST-LIVO2 保持固定前视相机视角）。

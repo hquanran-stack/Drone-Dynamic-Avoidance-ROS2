@@ -1,5 +1,11 @@
+bt_navigator:
+  ros__parameters:
+    # FAST-LIVO2 localisation (livo_localization); /wheel_odom is evaluation only.
+    odom_topic: /odom
+
 controller_server:
   ros__parameters:
+    odom_topic: /odom
     FollowPath:
       desired_linear_vel: 1.85
       lookahead_dist: 0.62

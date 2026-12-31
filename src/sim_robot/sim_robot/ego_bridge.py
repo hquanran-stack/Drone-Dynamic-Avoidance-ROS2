@@ -3,7 +3,7 @@
 The tracker keeps using the RGB-D target follower for visual tracking, but the
 3D local trajectory is planned by EGO-Planner:
 
-* /points_fastlio (lidar_link) + /wheel_odom -> /ego/cloud (odom frame)
+* /points_fastlio (lidar_link) + /odom -> /ego/cloud (odom frame)
 * /office_demo/follow_goal|search_goal -> /move_base_simple/goal
 * /position_cmd (quadrotor_msgs/PositionCommand) -> /cmd_vel (body frame)
 """
@@ -86,7 +86,7 @@ class EgoBridge(Node):
         self.goal_pub = self.create_publisher(PoseStamped, '/move_base_simple/goal', 10)
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
 
-        self.create_subscription(Odometry, '/wheel_odom', self.on_odom, qos_profile_sensor_data)
+        self.create_subscription(Odometry, '/odom', self.on_odom, qos_profile_sensor_data)
         self.create_subscription(PointCloud2, '/points_fastlio', self.on_cloud, 2)
         self.create_subscription(PoseStamped, '/office_demo/follow_goal', self.on_follow_goal, 10)
         self.create_subscription(PoseStamped, '/office_demo/search_goal', self.on_follow_goal, 10)

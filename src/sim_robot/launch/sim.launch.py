@@ -142,9 +142,23 @@ def gazebo(context):
                 '/camera_down/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
             ], output='screen',
         ))
+        # FAST-LIVO2 的 /aft_mapped_to_init 在它自己的 camera_init 坐标系里，
+        # twist 为空，频率只有雷达的 10 Hz。livo_localization 在飞机静止期间
+        # 一次性用已知起飞位姿把它对齐到 odom，再以 /odom + odom->base_link TF
+        # 送给飞控和跟踪节点；之后不再使用任何 Gazebo 真值。
+        localisation = Node(package='sim_robot', executable='livo_localization',
+                            parameters=[{
+                                'use_sim_time': True,
+                                'initial_x': float(takeoff_x),
+                                'initial_y': float(takeoff_y),
+                                'initial_z': 0.13,
+                                'initial_yaw': float(initial_yaw),
+                            }], output='screen')
+        actions.append(localisation)
         flight = Node(package='sim_robot', executable='flight_velocity',
                       parameters=[{
                           'use_sim_time': True,
+                          'odom_topic': '/odom',
                           'max_flight_height': ParameterValue(LaunchConfiguration('max_flight_height'), value_type=float),
                           'navigation_z': ParameterValue(LaunchConfiguration('navigation_z'), value_type=bool),
                           'proximity_guard': use_dynamic and LaunchConfiguration('proximity_guard').perform(context) == 'true',
@@ -163,23 +177,29 @@ def gazebo(context):
 def generate_launch_description():
     sim_time = {'use_sim_time': True}
 
-    # Gazebo 话题 <-> ROS2 话题。"[" 表示 Gazebo→ROS，"]" 表示 ROS→Gazebo
-    bridge = Node(
-        package='ros_gz_bridge', executable='parameter_bridge', name='gz_bridge',
-        arguments=[
-            '/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock',
-            '/lidar/points@sensor_msgs/msg/PointCloud2[ignition.msgs.PointCloudPacked',
-            '/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU',
-            '/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image',
-            '/camera/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image',
-            '/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
-            '/ground_truth@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
-            '/wheel_odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
-            # 模型的 odom -> base_link 改名成 /tf，给 Nav2 使用。
-            '/wheel_odom_tf@tf2_msgs/msg/TFMessage[ignition.msgs.Pose_V',
-        ],
-        remappings=[('/wheel_odom_tf', '/tf'), ('/clock', '/gazebo/raw_clock')],
-        parameters=[sim_time], output='screen')
+    def bridges(context):
+        # Gazebo 话题 <-> ROS2 话题。"[" 表示 Gazebo→ROS，"]" 表示 ROS→Gazebo
+        vehicle = LaunchConfiguration('vehicle').perform(context)
+        # 四旋翼的定位由 FAST-LIVO2 提供（/odom + odom->base_link TF）；Gazebo 的
+        # 真值里程计和它的 TF 只留给评估/回放，不能进控制回路，所以改名成
+        # /ground_truth_tf，避免和 LIVO 的 odom->base_link 冲突。
+        tf_target = '/ground_truth_tf' if vehicle == 'drone' else '/tf'
+        return [Node(
+            package='ros_gz_bridge', executable='parameter_bridge', name='gz_bridge',
+            arguments=[
+                '/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock',
+                '/lidar/points@sensor_msgs/msg/PointCloud2[ignition.msgs.PointCloudPacked',
+                '/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU',
+                '/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image',
+                '/camera/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image',
+                '/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
+                '/ground_truth@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
+                '/wheel_odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
+                # 模型的 odom -> base_link。无人机上这只用于评估；小车仍给 Nav2 用。
+                '/wheel_odom_tf@tf2_msgs/msg/TFMessage[ignition.msgs.Pose_V',
+            ],
+            remappings=[('/wheel_odom_tf', tf_target), ('/clock', '/gazebo/raw_clock')],
+            parameters=[sim_time], output='screen')]
 
     tf_imu = Node(package='tf2_ros', executable='static_transform_publisher', name='tf_base_imu',
                   arguments=['--frame-id', 'base_link', '--child-frame-id', 'imu_link'],
@@ -223,5 +243,5 @@ def generate_launch_description():
         SetEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH',
                                os.path.join(PKG, 'models') + ':' + os.path.join(PKG, 'models', 'fuel')),
         OpaqueFunction(function=gazebo),
-        bridge, tf_imu, tf_camera_optical, adapter,
+        OpaqueFunction(function=bridges), tf_imu, tf_camera_optical, adapter,
     ])

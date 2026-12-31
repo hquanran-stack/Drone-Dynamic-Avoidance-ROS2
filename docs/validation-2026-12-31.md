@@ -178,7 +178,7 @@
 3. **完整矩阵未重跑**：最终代码只有 phase 0.5 / 障碍 0.85 的 2 轮（pilot13、demo_final），不同相位/障碍速度下的接触和跟踪率未知；`loop_pilot12` 曾出现 `tracker/dyn_ped_east` 0.06 m 与 `target/wall_alcove` 接触。
 4. **目标机悬停点是一个前馈偏置点**：悬停在 `(-2.84,-0.25)` 而不是环线起点 `(-2.20,-0.30)`，启动时先横移约 0.65 m；改到环线起点会撞 `wall_alcove`（pilot12），所以暂时保留。
 5. **动态余量仍有接近阈值的轮次**：目标对动态障碍净空 0.30 m（`ped_east`/`box_doorway`），追踪机在个别相位可能接近 0.06 m；改障碍速度/场景后必须重跑。
-6. **EGO / FAST-LIVO2**：EGO 仍是实验模式，默认飞控为 UAST；FAST-LIVO2 仍只做可视化/建图，飞控定位为 `/wheel_odom`。
+6. **EGO / FAST-LIVO2**：EGO 仍是实验模式，默认飞控为 UAST；在本轮验证里 FAST-LIVO2 仍只做可视化/建图，飞控定位为 `/wheel_odom`。（后续已把飞控/跟踪/Nav2 定位切到 FAST-LIVO2 的 `/odom`，`/wheel_odom` 仅保留评估；该改动后的复验见 `docs/LIVO_LOCALIZATION.md`。）
 
 ## 复现
 

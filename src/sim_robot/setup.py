@@ -50,6 +50,7 @@ setup(
         'console_scripts': [
             'cloud_adapter = sim_robot.cloud_adapter:main',
             'flight_velocity = sim_robot.flight_velocity:main',
+            'livo_localization = sim_robot.livo_localization:main',
             'ego_bridge = sim_robot.ego_bridge:main',
             'target_follower = sim_robot.target_follower:main',
             'waypoint_driver = sim_robot.waypoint_driver:main',
