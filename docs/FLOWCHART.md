@@ -1,189 +1,93 @@
-# 系统流程图
+# 这套系统是怎么工作的
 
-本文用 Mermaid 图说明当前版本（`main`，2026-12-31）的节点拓扑、跟踪状态机与飞控单周期决策顺序。图中参数均为默认值，可在 `run_dynamic.sh` 中用环境变量覆盖。GitHub 会直接渲染下面的图。
+一句话：红色目标机按固定路线自己飞，蓝色追踪机用摄像头盯着它追，追的过程里要躲开移动的人和箱子、不能撞门框，还要判断目标跑丢了该去哪儿找。下面按"整体流程 → 跟飞怎么决策 → 跟丢怎么办 → 避障先躲谁"来讲，不涉及代码和节点名。
 
-## 1. 系统总体数据流
-
-```mermaid
-flowchart LR
-  subgraph SIM["仿真与传感器 · Gazebo Fortress"]
-    GZ["indoor_office 场景<br/>追踪机 + 目标机 + 5 个动态障碍 + 6 扇门"]
-    CAM["前视 RGB-D 相机<br/>/camera/image · /camera/depth_image"]
-    DEEP["上方 / 下方深度相机"]
-    LID["MID-360 风格 40 线激光雷达<br/>/points_fastlio"]
-    ODOM["/wheel_odom<br/>（当前飞控定位源）"]
-    TGT["move_office_target<br/>目标机脚本环线 1.60 m · 曲率限速"]
-  end
-
-  subgraph PER["感知"]
-    DET["office_target_range.py<br/>YOLO v3 优先，缺失时红色 RGB-D 回退<br/>置信度 &lt; 0.50 完全忽略"]
-  end
-
-  subgraph EST["目标估计与导航参考"]
-    FOL["target_follower<br/>TargetPrediction 外推 · 搜索 / 重捕状态机"]
-    NAV["Nav2 栈 controller / planner / behaviors / bt_navigator<br/>dynamic_follow_bt.xml"]
-  end
-
-  subgraph CTL["飞控与安全护栏 · flight_velocity"]
-    FLIGHTV["flight_velocity 主循环<br/>控制权仲裁 + 护栏 + 限幅"]
-    UAST["UAST 策略 office-uast.onnx<br/>160×96 深度 + 40×24 掩膜 + 运动状态"]
-    GATE["门框门控 gate_approach / gate_clearance<br/>上梁安全带 · 门柱余量"]
-    PROX["近距动态避障 proximity / motion_cost<br/>180 扇区 · 前视 2.4 m × 1.15 m 预测代价"]
-    VERT["垂直守卫 guard_height<br/>越障高度 · 低障碍只拦下降"]
-    CLEAR["目标净空 keep_target_clearance<br/>姿态限速 · 加速度限幅"]
-  end
-
-  subgraph AUX["可选 / 观察 · 不接管默认飞控"]
-    LIVO["FAST-LIVO2<br/>/aft_mapped_to_init · /path · /cloud_registered"]
-    EGO["EGO-Planner<br/>PLANNER=ego；EGO_CONTROL=1 才近距离接管"]
-  end
-
-  subgraph EVAL["评估 · 真值只用于评估"]
-    MON["monitor_follow.py + 接触传感器<br/>flight.csv · contacts.jsonl · summary.json"]
-  end
-
-  GZ --> CAM
-  GZ --> DEEP
-  GZ --> LID
-  GZ --> ODOM
-  GZ -- "/office_demo/target_truth（仅评估）" --> MON
-  GZ -- "接触传感器 + dynamic_pose/info" --> MON
-  TGT -. "物理体实际位姿" .-> GZ
-
-  CAM --> DET
-  DET -- "/office_demo/target_relative<br/>/office_demo/uast_mask · uast_image_target" --> FOL
-  DET -- "target_relative" --> MON
-  DET -- "uast_mask" --> UAST
-  LID --> FOL
-  LID --> PROX
-  DEEP --> FLIGHTV
-  ODOM --> FLIGHTV
-
-  FOL -- "/office_demo/uast_goal · mission_state<br/>target_prediction · search_goal" --> UAST
-  FOL -- "/office_demo/follow_goal" --> NAV
-  NAV -- "/office_demo/nav_cmd_vel" --> FOL
-  FOL -- "/cmd_vel（导航参考 / 回退）" --> FLIGHTV
-
-  CAM --> FLIGHTV
-  UAST --> FLIGHTV
-  GATE --> FLIGHTV
-  PROX --> FLIGHTV
-  VERT --> FLIGHTV
-  CLEAR --> FLIGHTV
-  FLIGHTV -- "/office_tracker_drone/cmd_vel" --> GZ
-  FLIGHTV -- "/office_demo/proximity · gate_status · uast_status" --> MON
-
-  CAM --> LIVO
-  LID --> LIVO
-  GZ -- "/imu" --> LIVO
-  LID --> EGO
-  ODOM --> EGO
-  FOL -- "跟随点 → /move_base_simple/goal" --> EGO
-  EGO -. "/cmd_vel（仅 EGO_CONTROL=1）" .-> FLIGHTV
-```
-
-要点：
-
-- 真正下发追踪机速度的只有 `flight_velocity`，最终话题 `/office_tracker_drone/cmd_vel`；Nav2、target_follower、EGO 都只是提供参考或候选。
-- `/points_fastlio` 同时送给 FAST-LIVO2、target_follower（走廊参考）、`flight_velocity`（近距动态障碍）和可选的 EGO。
-- 目标真值 `/office_demo/target_truth` 与 `dynamic_pose/info` 只进评估节点，不进入控制。
-
-## 2. 目标跟踪状态机 · target_follower
-
-```mermaid
-stateDiagram-v2
-  [*] --> SEARCHING: 尚无视觉锁定 / 预测失效
-
-  SEARCHING --> TRACKING: 视觉测量新鲜且置信度 ≥ 0.50
-  TRACKING --> REACQUIRING: 目标丢失 / 图像方位为零 / 超时 0.28–0.42 s
-  REACQUIRING --> TRACKING: 重新获得新鲜视觉测量
-  REACQUIRING --> SEARCHING: 外推超过约 6 s 失效
-  SEARCHING --> REACQUIRING: 收到图像方位提示 / 找到最近 6 s 轨迹
-
-  note right of TRACKING
-    在目标前方约 1.40 m 生成跟随点
-    发布 uast_goal / uast_mask / prediction
-  end note
-
-  note right of REACQUIRING
-    按最后速度外推（≤ 6 s）
-    沿最近 6 s 轨迹绕柱、绕墙追赶
-    朝当前图像方位转头
-  end note
-
-  note right of SEARCHING
-    转向最后方位并做限定角度扫描
-    扫描失败后回到小范围搜索
-  end note
-```
-
-置信度门控：`< 0.50` 的检测会被**完全忽略**——不发布 `target_relative`、不进 UAST 掩膜、不发布方位提示，也不用于判定丢失。飞控侧用 `MIN_IMAGE_CONFIDENCE=0.50` 统一门控。
-
-## 3. 飞控单周期决策顺序 · flight_velocity.command_flight
-
-优先级从高到低：**UAST 路径 / 门框净空 > Nav2 或 EGO 参考 > 目标净空 > 动态障碍与垂直守卫**。
+## 1. 整体流程：从启动到飞行
 
 ```mermaid
 flowchart TD
-  A["每个控制周期<br/>读取位姿与各输入时间戳"] --> B{"位姿新鲜？<br/>超时 ≤ 0.4 s"}
-  B -- 否 --> HOLD["输出零速度 HOLD"]
-  B -- 是 --> ALT["高度通道 follow_z<br/>目标/预测 z − 0.20 m，限幅 0.48–1.12 m<br/>RETURNING / landing 改用悬停高度"]
-
-  ALT --> D{"UAST 激活？<br/>mission_state ∈ 空 / SEARCHING / TRACKING / REACQUIRING<br/>且 !ego_engaged、高度 ≥ 0.43 m、uast_goal 新鲜"}
-  D -- 是 --> E["update_gate + update_uast_gate<br/>uast_tracking：候选轨迹经五次多项式展开后筛选"]
-  E --> F{"存在可行轨迹？"}
-  F -- 是 --> OUT["发布 /office_tracker_drone/cmd_vel"]
-  F -- "否，且持续 ≥ 0.75 s" --> GP["handoff → GATE_CLEARANCE / pass_gate"]
-  GP --> OUT
-
-  D -- 否 --> G{"导航参考可用？<br/>/cmd_vel 新鲜 ≤ 0.35 s 且高度 ≥ 0.43 m"}
-  G -- 是 --> G1["采用导航速度<br/>owner = EGO_TRACK / NAV2_RETURN / NAV2"]
-  G -- 否 --> HOLD2["HOLD"]
-  G1 --> P
-  HOLD2 --> P{"非 UAST 且 cmd.x > 0.02 或存在门目标？"}
-
-  P -- 是 --> Q["update_gate → start_passage → pass_gate<br/>前方深度阻塞：减速或 FLIGHT_CLEARANCE_HOLD"]
-  P -- 否 --> R
-  Q --> R["follow_z：keep_target_clearance 目标净空<br/>导航 / 搜索受阻时 recover_blocked_search"]
-  R --> S["速度限幅：前进加速度 ≤ 3.0 m/s²（制动不限）<br/>偏航角加速度 7.0 rad/s²"]
-  S --> T{"proximity_guard 开启且高度 ≥ 0.43 m？"}
-  T -- 否 --> OUT
-  T -- 是 --> U["guard_command：动态障碍预测代价筛选<br/>安全半径 0.42 m · buffer 0.28 m · 近距惩罚 0.36 m<br/>状态 SLOW / SIDESTEP / YIELD_* / BRAKE / RETREAT<br/>guard_height：临时越障高度 + 低障碍只拦下降"]
-  U --> OUT
+  A["启动仿真<br/>办公室里放好人、箱子、门和目标机"] --> B["目标机先悬停等待，追踪机起飞靠近"]
+  B --> C["目标机开始沿环形路线飞<br/>平均约 1.3 米/秒，急弯自动减速"]
+  C --> D["追踪机用摄像头找红色目标机"]
+  D --> E{"画面里看到目标了吗？"}
+  E -- 看到 --> F["正常跟随<br/>保持约 1.4 米距离，目标升降跟着升降"]
+  E -- 没看到 --> G["先猜它去哪，边追边找<br/>详见第 3 节"]
+  G --> D
+  F --> H["飞行途中持续避障<br/>躲移动的人/箱子、躲门框、越过低障碍"]
+  H --> F
+  F --> I["任务结束或长时间找不到目标<br/>返航降落"]
 ```
 
-补充规则：
+这套系统里只有一架飞机在"自己动脑子"——追踪机。红色目标机只是按写好的路线飞，不会避障，所以追踪机撞上它或者被它挡住，都得靠追踪机自己处理。另外还有一套地图和路线规划作为参考，但最终飞多快、往哪躲，由追踪机自己的飞行控制决定。
 
-- `SEARCHING` 且 `follow_z` 开启时，水平与垂直速度被清零，避免旧的 UAST 计划在转头扫描时继续平移（视觉定位过期即 `HOLD`）。
-- 门框约束 `passage` 一旦建立，本周期直接走 `pass_gate`，不再接受 UAST 轨迹。
-- 低障碍（行人头顶、桌沿等低于机体约 0.6 m 的障碍）只阻止下降并在近处抬升，不阻止正常越障；下降时用最近前方深度命中建立地板记忆。
-- 目标机 `move_office_target` 是独立物理体，只按脚本环线 / PD 闭环飞行，不参与追踪机的避障控制。
+## 2. 追踪机每一步怎么决策
 
-## 4. 可选模式 · PLANNER=ego
+追踪机的"大脑"是一个提前训练好的飞行策略模型：它看当前深度画面、目标所在位置和飞机自己的运动状态，给出几组"接下来怎么动"的候选方案，再逐项筛查，选出一个既追得上又安全的。
+
+```mermaid
+flowchart TD
+  A["获取当前位置、目标画面、深度和激光数据"] --> B{"数据都新鲜吗？"}
+  B -- 否 --> Z["原地悬停等数据恢复"]
+  B -- 是 --> C["让策略模型给出几组候选飞法<br/>同时调整高度，让目标保持在画面里"]
+  C --> D{"有能通过安全检查的候选吗？"}
+  D -- 有 --> E["按它飞"]
+  D -- 没有，且持续了一小会儿 --> F["改走过门专用通道<br/>对准门洞中间慢慢穿过去"]
+  E --> G["最后过一遍安全护栏：<br/>目标别撞上、前方移动物体预测、上下障碍与高度"]
+  F --> G
+  G --> H["限制急加速和猛转头，输出速度"]
+```
+
+安全检查主要看三件事：这条飞法会不会撞到深度图里的东西；会不会蹭到门框上梁或门柱；目标会不会被甩出画面。任何一项不过关，方案就被淘汰。三件事里**门框最大**：一旦进入"正在过门"状态，其它方案都得让路，只能按门洞中心穿。
+
+高度不是随便升的：目标跑高了追踪机跟着升，但最多升到 4 米；如果目标在画面下方快出画了，还会限制追踪机别飞太高。前方有低矮障碍（比如行人头顶、桌子边缘）时会临时抬升越过去，但不会为了躲它把整个飞行高度长期抬高。
+
+## 3. 目标跑丢了怎么办
+
+摄像头识别有个门槛：**识别把握低于 50% 就当作没看到**，宁可丢一次也不拿不准的方向乱飞。所以跟丢分两个阶段处理。
 
 ```mermaid
 flowchart LR
-  LID["/points_fastlio"] --> EGON["EGO-Planner<br/>ego_planner.launch.py"]
-  ODOM["/wheel_odom"] --> EGON
-  FOL["target_follower<br/>跟随点"] -- "/move_base_simple/goal" --> BR["ego_bridge"]
-  BR --> EGON
-  EGON -- "/position_cmd" --> BR
-  BR -- "/cmd_vel" --> FV["flight_velocity"]
-  FV -- "仅 EGO_CONTROL=1 且<br/>进入 enter_range / 未超 exit_range<br/>且目标可见时 ego_engaged" --> CMD["/office_tracker_drone/cmd_vel"]
+  T["正常跟随"] -- "目标离开画面" --> R["边追边找"]
+  R -- "重新看到" --> T
+  R -- "超过约 6 秒还没找到" --> S["原地搜索"]
+  S -- "重新看到" --> T
+  S -- "小范围扫完仍没有" --> S
 ```
 
-- 默认 `PLANNER=uast`；`PLANNER=ego` 只启动 EGO 规划与可视化，飞控仍是 UAST。
-- `EGO_CONTROL=1` 才会在近距离把速度控制权交给 EGO，UAST 保留远距追赶与丢失后的搜索 / 重捕；该接管仍是实验性的，不是推荐默认配置。
+- **边追边找（前 6 秒左右）**：系统记得目标丢失前飞去的方向，会按这个方向继续推算"它现在可能在哪"，同时沿着目标最近 6 秒走过的路线绕开柱子和墙角去追，并朝目标最后出现的方向转头。
+- **原地搜索（超过 6 秒）**：推算已经不可靠了，改成朝目标最后出现的方向做小范围转头扫描；扫描不到就换个小范围再试，不会满楼乱飞。
+- 重新看到目标就立刻回到正常跟随。
 
-## 5. 关键话题速查
+## 4. 同时有好多危险，先躲谁
 
-| 话题 | 发布方 | 订阅方 | 用途 |
-| --- | --- | --- | --- |
-| `/camera/image`、`/camera/depth_image` | Gazebo 桥接 | 检测节点、`flight_velocity`、FAST-LIVO2 | 视觉检测、深度护栏、彩色融合 |
-| `/office_demo/target_relative` | `office_target_range.py` | `target_follower`、`flight_velocity` | 目标相对位置 |
-| `/office_demo/uast_mask`、`uast_image_target` | `office_target_range.py` | `flight_velocity`、`target_follower` | UAST 掩膜、图像方位提示 |
-| `/office_demo/uast_goal`、`mission_state` | `target_follower` | `flight_velocity` | 跟踪点与阶段 |
-| `/office_demo/follow_goal`、`/office_demo/nav_cmd_vel` | `target_follower` ↔ Nav2 | Nav2 / `target_follower` | 跟随点更新与走廊参考 |
-| `/points_fastlio` | 雷达适配 / 仿真 | FAST-LIVO2、`flight_velocity`、EGO | 近距动态障碍与规划 |
-| `/office_tracker_drone/cmd_vel` | `flight_velocity` | Gazebo 速度控制器 | 追踪机最终速度指令 |
-| `/office_demo/target_truth`、`dynamic_pose/info`、接触话题 | 仿真 / 桥接 | 仅 `monitor_follow.py` | 评估，不参与控制 |
+飞行中可能同时遇到好几件事：要过门、目标在前面跑、旁边有人横穿、前方有低矮障碍。系统的优先级从高到低是：
+
+| 优先级 | 管什么 | 怎么处理 |
+| --- | --- | --- |
+| 1 | 门框 | 正在过门时只走门洞中间，留出机身边缘和门柱的余量；实在过不去就停下等，不硬挤 |
+| 2 | 目标别撞上 | 离目标太近时主动减速、后退，保留安全距离 |
+| 3 | 移动的人和箱子 | 看激光雷达判断它们会不会经过前方约 2.4 米内的区域；会的话提前减速、侧移让路、退后甚至刹停 |
+| 4 | 低障碍和上下方 | 可以临时抬升越过；但低障碍只拦下降、不拦越障，避免低头时压上去 |
+| 5 | 高度上限 | 最高飞 4 米，目标快出画时还会往下压高度 |
+
+怎么判断"会不会撞上"：系统把激光雷达看到的东西按方向切成 180 份，每一份只看最近的那个点，把相邻的点拼成一个个物体表面；再对比前后几帧里这些表面往哪动，就能估算出人和箱子的移动方向与速度。前方危险就先让一步——能侧移就侧移，不行就减速，再不行就停下或退开。
+
+## 5. 几个关键数字
+
+| 项目 | 数值 |
+| --- | --- |
+| 跟随目标时的距离 | 约 1.4 米 |
+| 目标机环线速度 | 平均约 1.3 米/秒，急弯降到约 0.9 米/秒 |
+| 识别把握门槛 | 低于 0.50 当作没看到 |
+| 跟丢后按推测追赶的时长 | 约 6 秒 |
+| 移动障碍预测范围 | 前方 2.4 米 × 1.15 米 |
+| 防撞距离 | 安全半径 0.42 米，额外缓冲 0.28 米，贴近惩罚 0.36 米 |
+| 飞行上限 | 水平约 3.0 米/秒（重新追目标时最高约 2.2 米/秒），高度 4.0 米 |
+
+## 6. 另一套可选的规划器
+
+系统里还带了一套实验性的三维规划器，思路和上面的"策略模型 + 安全检查"不同：它自己画一条绕开障碍的平滑曲线飞。默认它只负责显示、不控制飞机；把接管开关打开后，近距离由它来飞，但实测里它跟得更远、还蹭到过行人和桌子，所以目前只是实验选项，不建议默认打开。
+
+## 附：评估怎么看
+
+飞机上记了真实位置和接触传感器，但**这些数据只用来事后评估，不参与控制**——控制只能靠摄像头、激光雷达、深度相机这些机载传感器，跟真机一样。每轮飞完会留下飞行记录、接触记录和一份汇总，用来看跟丢了多久、离障碍最近多少、有没有真的碰到。
